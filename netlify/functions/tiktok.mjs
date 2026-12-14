@@ -7,14 +7,24 @@ export default async (req) => {
   if (req.method !== 'POST') return reply({ error: 'POST only' }, 405);
   try {
     const { url } = await req.json();
-    if (!/^https:\/\/([a-z]+\.)?tiktok\.com\//.test(url)) return reply({ error: 'Not a TikTok link' }, 400);
+    const isTikTok = /^https:\/\/([a-z]+\.)?tiktok\.com\//.test(url);
+    const isInsta = /^https:\/\/(www\.)?instagram\.com\/(reel|reels|p|tv)\//.test(url);
+    if (!isTikTok && !isInsta) return reply({ error: 'Paste a TikTok or Instagram link' }, 400);
     let caption = '', author = '';
     try {
-      const o = await (await fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent(url))).json();
-      caption = o.title || ''; author = o.author_name || '';
+      if (isTikTok) {
+        const o = await (await fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent(url))).json();
+        caption = o.title || ''; author = o.author_name || '';
+      } else {
+        // Instagram: read the public page's description, which usually holds the caption.
+        const html = await (await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; recipe-saver)' } })).text();
+        const pick = (prop) => (html.match(new RegExp('<meta[^>]+property="' + prop + '"[^>]+content="([^"]*)"')) || [])[1] || '';
+        caption = pick('og:description') || pick('og:title');
+        caption = caption.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+      }
     } catch (e) { /* caption not available */ }
     const recipe = await askClaude([{ type: 'text', text:
-      `A user saved this TikTok recipe video.\nLink: ${url}\nCreator: ${author}\nCaption: ${caption || '(no caption available)'}\n\n` +
+      `A user saved this ${isTikTok ? 'TikTok' : 'Instagram'} recipe video.\nLink: ${url}\nCreator: ${author}\nCaption: ${caption || '(no caption available)'}\n\n` +
       `Write out the recipe exactly as the creator makes it. Do NOT make it healthier or change it. ` +
       `If the caption lists ingredients or steps, use those. If it doesn't, give the standard version of the dish the video shows. ` +
       `Reply with JSON only, in this shape: {"name":"Dish name","time":25,"servings":4,"craving":"one of: ${CRAVINGS}",` +
