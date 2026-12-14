@@ -19,11 +19,11 @@ export default async (req) => {
     let caption = '', author = '';
     try {
       if (isTikTok) {
-        const o = await (await fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent(url), { signal: AbortSignal.timeout(3000) })).json();
+        const o = await (await fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent(url), { signal: AbortSignal.timeout(2500) })).json();
         caption = o.title || ''; author = o.author_name || '';
       } else {
         // Instagram: read the public page's description, which usually holds the caption.
-        const html = await (await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; recipe-saver)' }, signal: AbortSignal.timeout(3000) })).text();
+        const html = await (await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; recipe-saver)' }, signal: AbortSignal.timeout(2500) })).text();
         const pick = (prop) => (html.match(new RegExp('<meta[^>]+property="' + prop + '"[^>]+content="([^"]*)"')) || [])[1] || '';
         caption = pick('og:description') || pick('og:title');
         caption = caption.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
