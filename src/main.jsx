@@ -9,4 +9,5 @@ import './styles.css';
 import App from './App.jsx';
 
 createRoot(document.getElementById('root')).render(<App />);
-if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js');
+// Remove the old offline helper: it can make iPhones hold on to old files.
+if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister()));
