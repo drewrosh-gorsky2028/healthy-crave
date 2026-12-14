@@ -15,6 +15,8 @@ import more1 from './more/part1.js';
 import more2 from './more/part2.js';
 import more3 from './more/part3.js';
 import more4 from './more/part4.js';
+import comfort1 from './more/comfort1.js';
+import comfort2 from './more/comfort2.js';
 
 export const HEALTHY = [
   H('pizza', 1, 'Greek yogurt-dough flatbread pizza', 20, 2,
@@ -312,6 +314,9 @@ export const COMFORT_NEW = [
     ['Season the steak with garlic powder, salt and pepper. Sear 4 minutes per side, rest, then slice.', 'Mix yogurt, mayo, half the blue cheese, Worcestershire, lemon juice and pepper.', 'Cut the iceberg into wedges.', 'Top with dressing, tomatoes, steak, green onions and the rest of the blue cheese.']),
 ];
 
+// About 8 more comfort recipes per craving (15 each with the lighter ones).
+COMFORT_NEW.push(...comfort1, ...comfort2);
+
 // Gluten-free swaps. Applied to ingredient names when the gluten-free switch is on.
 export const GF_SWAPS = [
   [/^self-rising flour$/i, 'gluten-free self-rising flour'],
@@ -320,7 +325,8 @@ export const GF_SWAPS = [
   [/^breadcrumbs$/i, 'gluten-free breadcrumbs'],
   [/^panko$/i, 'gluten-free panko'],
   [/^(burger|hot dog|brioche) buns$/i, 'gluten-free $1 buns'],
-  [/^(spaghetti|penne|macaroni)$/i, 'gluten-free $1'],
+  [/^(spaghetti|penne|macaroni|fettuccine|linguine|rotini|cavatappi|protein pasta|lo mein noodles|wonton wrappers|flour tortillas|hoagie rolls|pita bread|sourdough bread|puff pastry|frozen waffles|brownies|chocolate chip cookies|refrigerated biscuits|tempura batter mix|graham cracker crumbs|cookie dough bites)$/i, 'gluten-free $1'],
+  [/^(teriyaki sauce|katsu sauce|dark soy sauce)$/i, 'gluten-free $1'],
   [/^rolled oats$/i, 'certified gluten-free oats'],
   [/^oat flour$/i, 'certified gluten-free oat flour'],
   [/^cornflakes$/i, 'gluten-free cornflakes'],
