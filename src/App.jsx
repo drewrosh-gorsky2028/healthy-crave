@@ -1,3 +1,4 @@
+import { parseCaption } from './parse.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CRAVINGS, AISLES, DEMO_SCAN } from './data.js';
 import { substitutes } from './subs.js';
@@ -403,7 +404,7 @@ function FridgeTab({ state, update, push, addToList, say }) {
     const photo = await shrink(file);
     let items, demo = false;
     try {
-      const res = await fetch('/.netlify/functions/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: photo.split(',')[1] }) });
+      const res = await fetch('/api/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: photo.split(',')[1] }) });
       if (!res.ok) throw new Error('scan failed');
       items = (await res.json()).items;
       if (!Array.isArray(items)) throw new Error('bad result');
@@ -645,23 +646,37 @@ function Editor({ state, update, pop, push, say, id, tiktok }) {
   const [reading, setReading] = useState(false);
   const shotRef = useRef();
   const addShots = async (e) => { const fs = [...e.target.files].slice(0, 4); e.target.value = ''; const out = []; for (const f of fs) out.push(await shrink(f, 1100, 0.75)); setShots((xs) => [...xs, ...out].slice(0, 4)); };
+  const fillFrom = (r) => {
+    if (r.name && !name.trim()) setName(r.name);
+    if (r.craving && CRAVINGS.some((c) => c.id === r.craving) && !craving) setCraving(r.craving);
+    if (r.time) setTime(r.time);
+    if (r.servings) setServings(r.servings);
+    if (r.ingredients?.length) setIngs(r.ingredients.filter((i) => i.item).map((i) => ({ amount: i.amount || '', item: i.item, aisle: i.aisle || guessAisle(i.item) })));
+    if (r.steps?.length) setSteps(r.steps.join('\n'));
+  };
   const readRecipe = async () => {
     if (!shots.length && !pasted.trim()) return say('Add a screenshot or paste the caption first');
     setReading(true);
+    let why = '';
     try {
-      const res = await fetch('/.netlify/functions/extract', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ images: shots.map((x) => x.split(',')[1]), text: pasted, url: source }) });
+      const res = await fetch('/api/extract', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(45000), body: JSON.stringify({ images: shots.map((x) => x.split(',')[1]), text: pasted, url: source }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.recipe) throw new Error(data.error || 'error ' + res.status);
-      const r = data.recipe;
-      if (r.name) setName(r.name);
-      if (r.craving && CRAVINGS.some((c) => c.id === r.craving) && !craving) setCraving(r.craving);
-      if (r.time) setTime(r.time);
-      if (r.servings) setServings(r.servings);
-      if (r.ingredients?.length) setIngs(r.ingredients.map((i) => ({ amount: i.amount || '', item: i.item, aisle: i.aisle || guessAisle(i.item) })));
-      if (r.steps?.length) setSteps(r.steps.join('\n'));
+      fillFrom(data.recipe);
       setShots([]); setPasted('');
       say('Recipe filled in! Check it over, then Save');
-    } catch (e) { say('Couldn’t read it: ' + String(e.message).slice(0, 120)); }
+      setReading(false);
+      return;
+    } catch (e) { why = String(e.message || e).slice(0, 100); console.warn('AI read failed:', why); }
+    // Backup: read the pasted caption without AI.
+    const local = pasted.trim() ? parseCaption(pasted) : null;
+    if (local && (local.ingredients.length || local.steps.length)) {
+      fillFrom(local);
+      setPasted('');
+      say(`AI didn’t answer (${why}), so I filled in what I could from the caption. Check it over, then Save`);
+    } else {
+      say(shots.length && !pasted.trim() ? `Couldn’t read the screenshots (${why}). Try pasting the caption text too.` : `Couldn’t find a recipe in that text (${why}).`);
+    }
     setReading(false);
   };
   const addIng = (it, am = '') => { if (!it.trim() || ings.some((i) => sameFood(i.item, it))) return; setIngs((xs) => [...xs, { amount: am.trim(), item: it.trim(), aisle: guessAisle(it) }]); };
