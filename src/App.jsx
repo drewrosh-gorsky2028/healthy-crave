@@ -1,0 +1,555 @@
+import { useMemo, useRef, useState } from 'react';
+import { CRAVINGS, RECIPES, LEVELS, AISLES, DEMO_SCAN } from './data.js';
+import { useStore, uid, getRecipe, haveIt, matchInfo, guessAisle, guessPlace, eatByLabel, sameFood } from './store.js';
+import * as I from './Icons.jsx';
+
+const Food = ({ icon, size = 44 }) => <img className="food" src={`/icons/${icon}.png`} width={size} height={size} alt="" />;
+const cap = (t) => t ? t[0].toUpperCase() + t.slice(1) : t;
+const cravingOf = (r) => CRAVINGS.find((c) => c.id === r.craving);
+const iconOf = (r) => r.icon || cravingOf(r)?.icon || 'fridge';
+
+export default function App() {
+  const [state, update] = useStore();
+  const [tab, setTab] = useState('home');
+  const [stack, setStack] = useState([]);
+  const [toast, setToast] = useState('');
+  const push = (v) => setStack((s) => [...s, v]);
+  const pop = () => setStack((s) => s.slice(0, -1));
+  const say = (t) => { setToast(t); clearTimeout(say.t); say.t = setTimeout(() => setToast(''), 2200); };
+
+  const addToList = (items, from) => {
+    update((s) => {
+      const add = items.filter((i) => !s.grocery.some((g) => sameFood(g.item, i.item) && !g.checked))
+        .map((i) => ({ id: uid(), item: cap(i.item), amount: i.amount || '', aisle: i.aisle || guessAisle(i.item), from: from || '', checked: false }));
+      return { grocery: [...s.grocery, ...add] };
+    });
+    say(items.length === 1 ? `Added ${cap(items[0].item)} to your list` : `Added ${items.length} items to your list`);
+  };
+  const toggleSave = (id) => update((s) => ({ saved: s.saved.includes(id) ? s.saved.filter((x) => x !== id) : [...s.saved, id] }));
+
+  const ctx = { state, update, push, pop, setTab, say, addToList, toggleSave };
+  const top = stack[stack.length - 1];
+  const left = state.grocery.filter((g) => !g.checked).length;
+
+  return (
+    <div className="phone">
+      <main className="screen" key={tab}>
+        {tab === 'home' && <Home {...ctx} />}
+        {tab === 'fridge' && <FridgeTab {...ctx} />}
+        {tab === 'recipes' && <RecipesTab {...ctx} />}
+        {tab === 'grocery' && <Grocery {...ctx} />}
+      </main>
+      <nav className="tabbar">
+        {[['home', 'Cravings', I.Home], ['fridge', 'Fridge', I.Fridge], ['recipes', 'Recipes', I.Book], ['grocery', 'Grocery list', I.List]].map(([id, label, Ic]) => (
+          <button key={id} className={'tab' + (tab === id ? ' on' : '')} onClick={() => { setTab(id); setStack([]); }}>
+            <span className="tab-ic"><Ic />{id === 'grocery' && left > 0 && <b className="badge">{left}</b>}</span>
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
+      {stack.map((v, i) => (
+        <section className="overlay" key={i} style={{ zIndex: 20 + i }}>
+          {v.type === 'recipe' && <RecipeDetail {...ctx} id={v.id} />}
+          {v.type === 'cooked' && <Cooked {...ctx} id={v.id} />}
+          {v.type === 'scan' && <ScanResults {...ctx} scan={v} />}
+        </section>
+      ))}
+      {toast && <div className="toast" key={toast}>{toast}</div>}
+      {top && null}
+    </div>
+  );
+}
+
+/* ---------------- Cravings (Home) ---------------- */
+function Home({ state, update, push, setTab, toggleSave }) {
+  const [sort, setSort] = useState('best');
+  const craving = CRAVINGS.find((c) => c.id === state.craving) || CRAVINGS[0];
+  const pages = [];
+  for (let i = 0; i < CRAVINGS.length; i += 9) pages.push(CRAVINGS.slice(i, i + 9));
+  let list = RECIPES.filter((r) => r.craving === craving.id).sort((a, b) => Math.abs(a.level - state.level) - Math.abs(b.level - state.level));
+  const cookedN = list.filter((r) => state.cooked[r.id]).length;
+  const savedN = list.filter((r) => state.saved.includes(r.id)).length;
+  if (sort === 'cooked') list = list.filter((r) => state.cooked[r.id]);
+  if (sort === 'saved') list = list.filter((r) => state.saved.includes(r.id));
+  const leftovers = state.meals.filter((m) => m.servings > 0);
+
+  return (
+    <div className="pad stack16">
+      <h1 className="h1">What are you craving?</h1>
+      <div className="home-top">
+        <button className="fridge-tile" onClick={() => setTab('fridge')}>
+          <Food icon="fridge" size={64} />
+          <span>My fridge</span>
+        </button>
+        <div className="food-grid">
+          {pages.map((p, i) => (
+            <div className="food-page" key={i}>
+              {p.map((c) => (
+                <button key={c.id} className={'mini' + (c.id === craving.id ? ' on' : '')} onClick={() => update(() => ({ craving: c.id }))}>
+                  <span className="mini-ic"><Food icon={c.icon} size={34} /></span>
+                  <span className="mini-l">{c.label}</span>
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+      <p className="hint">Swipe for more foods →</p>
+
+      <div className="slider">
+        <div className="row between"><b>How healthy?</b><span className="muted sm">{LEVELS[state.level]}</span></div>
+        <input type="range" min="1" max="3" step="1" value={state.level} onChange={(e) => update(() => ({ level: +e.target.value }))} />
+      </div>
+
+      {leftovers.length > 0 && (
+        <button className="leftover-banner" onClick={() => setTab('fridge')}>
+          <Food icon={leftovers[0].icon} size={36} />
+          <span className="grow"><b>Eat this first: {leftovers[0].name}</b><span className="sm">{leftovers[0].servings} servings · {eatByLabel(leftovers[0].eatBy)}</span></span>
+          <I.Chevron size={18} />
+        </button>
+      )}
+
+      <div className="row between"><h2 className="h2">{craving.label} swaps</h2></div>
+      <div className="chips">
+        {[['best', 'Best match'], ['cooked', `Cooked before · ${cookedN}`], ['saved', `Saved · ${savedN}`]].map(([id, l]) => (
+          <button key={id} className={'chip' + (sort === id ? ' on' : '')} onClick={() => setSort(id)}>{l}</button>
+        ))}
+      </div>
+      <div className="stack10">
+        {list.length === 0 && <p className="empty">Nothing here yet. Cook or save a {craving.label.toLowerCase()} swap and it'll show up.</p>}
+        {list.map((r, i) => (
+          <div key={r.id} className={'swap' + (i === 0 && sort === 'best' ? ' best' : '')} onClick={() => push({ type: 'recipe', id: r.id })}>
+            <span className="thumb"><Food icon={craving.icon} size={44} /></span>
+            <span className="grow">
+              {i === 0 && sort === 'best' && <span className="tag">Best match</span>}
+              <b className="name">{r.name}</b>
+              <span className="meta"><I.Clock size={13} /> {r.time} min · {LEVELS[r.level]}{state.cooked[r.id] ? ` · Cooked ${state.cooked[r.id]}×` : ''}</span>
+            </span>
+            <button className="icon-btn" aria-label="Save" onClick={(e) => { e.stopPropagation(); toggleSave(r.id); }}>
+              <I.Bookmark filled={state.saved.includes(r.id)} size={20} />
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Recipe detail ---------------- */
+function RecipeDetail({ state, pop, push, addToList, toggleSave, id }) {
+  const r = getRecipe(state, id);
+  if (!r) return <div className="pad"><button className="circle" onClick={pop}><I.Back /></button><p>Recipe not found.</p></div>;
+  const m = matchInfo(state.kitchen, r);
+  return (
+    <div className="scroll">
+      <div className="detail-hero">
+        <div className="row between pad-x">
+          <button className="circle" onClick={pop}><I.Back /></button>
+          <button className="circle" onClick={() => toggleSave(r.id)}><I.Bookmark filled={state.saved.includes(r.id)} /></button>
+        </div>
+        <Food icon={iconOf(r)} size={120} />
+      </div>
+      <div className="pad stack16">
+        <div>
+          {r.source && <span className="tag dark">From TikTok</span>}
+          <h1 className="h1">{r.name}</h1>
+          <p className="muted">{r.time} min · Serves {r.servings} · {LEVELS[r.level] || 'Healthier'}{state.cooked[r.id] ? ` · Cooked ${state.cooked[r.id]}×` : ''}</p>
+          {r.swapNote && <p className="note">{r.swapNote}</p>}
+        </div>
+        <div className="have-card">
+          <b>You have {m.have} of {m.total} ingredients</b>
+          <div className="bar"><i style={{ width: `${(m.have / m.total) * 100}%` }} /></div>
+          {m.missing.length > 0 && (
+            <button className="btn dark sm-btn" onClick={() => addToList(m.missing, 'For ' + r.name.toLowerCase())}>+ Add {m.missing.length} missing to grocery list</button>
+          )}
+        </div>
+        <section>
+          <h2 className="h2">Ingredients</h2>
+          <div className="card list">
+            {r.ingredients.map((i) => {
+              const has = haveIt(state.kitchen, i.item);
+              return (
+                <div className="li" key={i.item}>
+                  <span className={'dot' + (has ? ' has' : '')}>{has && <I.Check size={12} strokeWidth={3} />}</span>
+                  <span className="grow"><b>{cap(i.item)}</b><span className="sm muted">{i.amount}{has ? ' · In your kitchen' : ''}</span></span>
+                  {!has && <button className="mini-add" onClick={() => addToList([i], 'For ' + r.name.toLowerCase())}>+ List</button>}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+        <section>
+          <h2 className="h2">Steps</h2>
+          <ol className="steps">{r.steps.map((s, i) => <li key={i}><span>{i + 1}</span><p>{s}</p></li>)}</ol>
+        </section>
+        {r.source && <a className="btn ghost" href={r.source} target="_blank" rel="noreferrer">Watch the original TikTok</a>}
+        <button className="btn primary" onClick={() => push({ type: 'cooked', id: r.id })}>I cooked this!</button>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Cooked it! ---------------- */
+function Cooked({ state, update, pop, say, id }) {
+  const r = getRecipe(state, id);
+  const used = state.kitchen.filter((k) => r.ingredients.some((i) => sameFood(k.name, i.item)));
+  const [gone, setGone] = useState(() => Object.fromEntries(used.map((k) => [k.id, k.place === 'fridge'])));
+  const [servings, setServings] = useState(Math.max(1, r.servings - 1));
+  const finish = (left) => {
+    update((s) => ({
+      kitchen: s.kitchen.filter((k) => !gone[k.id]),
+      meals: left > 0 ? [{ id: uid(), name: r.name, icon: iconOf(r), servings: left, eatBy: Date.now() + 3 * 86400000, recipeId: r.id }, ...s.meals] : s.meals,
+      cooked: { ...s.cooked, [r.id]: (s.cooked[r.id] || 0) + 1 },
+    }));
+    say(left > 0 ? 'Leftovers saved to your fridge' : 'Nice work! Kitchen updated');
+    pop(); pop();
+  };
+  return (
+    <div className="scroll pad stack16 cooked">
+      <button className="circle" onClick={pop}><I.Back /></button>
+      <div className="center stack8">
+        <span className="plate"><Food icon={iconOf(r)} size={70} /></span>
+        <h1 className="h1">Nice, you cooked it!</h1>
+        <p className="accent">{r.name}</p>
+      </div>
+      <section>
+        <h2 className="h3">Used from My kitchen</h2>
+        {used.length === 0 && <p className="empty">None of this recipe's ingredients were in My kitchen.</p>}
+        {used.length > 0 && (
+          <div className="card list">
+            {used.map((k) => (
+              <button className="li" key={k.id} onClick={() => setGone((g) => ({ ...g, [k.id]: !g[k.id] }))}>
+                <span className="grow left"><b className={gone[k.id] ? 'strike' : ''}>{k.name}</b><span className="sm muted">{gone[k.id] ? 'All used, will be removed' : 'Still have some'}</span></span>
+                <span className="pill">{gone[k.id] ? 'Used up' : 'Keep'}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="hint">Tap an item to switch between used up and keep.</p>
+      </section>
+      <div className="center accent sm row gap6 just-center"><I.ArrowDown size={16} /> turns into a meal in your fridge</div>
+      <div className="meal-card">
+        <span className="thumb white"><Food icon={iconOf(r)} size={40} /></span>
+        <span className="grow"><b>{r.name}</b><span className="accent sm">Leftovers · {servings} serving{servings === 1 ? '' : 's'}</span><span className="pill">Eat by {new Date(Date.now() + 3 * 86400000).toLocaleDateString(undefined, { weekday: 'short' })}</span></span>
+        <span className="stepper">
+          <button onClick={() => setServings((s) => Math.max(1, s - 1))}>−</button><b>{servings}</b><button onClick={() => setServings((s) => s + 1)}>+</button>
+        </span>
+      </div>
+      <button className="btn dark" onClick={() => finish(servings)}>Update My kitchen</button>
+      <button className="link-btn" onClick={() => finish(0)}>Didn't make leftovers</button>
+    </div>
+  );
+}
+
+/* ---------------- Fridge ---------------- */
+function FridgeTab({ state, update, push, addToList, say }) {
+  const [place, setPlace] = useState('fridge');
+  const [adding, setAdding] = useState(false);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef();
+  const counts = { fridge: state.kitchen.filter((k) => k.place === 'fridge').length, pantry: state.kitchen.filter((k) => k.place === 'pantry').length, meals: state.meals.length };
+  const canMake = useMemo(() => RECIPES.map((r) => ({ r, ...matchInfo(state.kitchen, r) })).filter((x) => x.have > 0).sort((a, b) => b.have / b.total - a.have / a.total).slice(0, 5), [state.kitchen]);
+
+  const addItem = () => {
+    const name = text.trim(); if (!name) return setAdding(false);
+    const p = place === 'meals' ? guessPlace(name) : place;
+    update((s) => ({ kitchen: [...s.kitchen, { id: uid(), name: name[0].toUpperCase() + name.slice(1), place: p }] }));
+    setText('');
+  };
+
+  const onPhoto = async (e) => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    const photo = await shrink(file);
+    let items, demo = false;
+    try {
+      const res = await fetch('/.netlify/functions/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: photo.split(',')[1] }) });
+      if (!res.ok) throw new Error('scan failed');
+      items = (await res.json()).items;
+      if (!Array.isArray(items)) throw new Error('bad result');
+    } catch (err) { items = DEMO_SCAN; demo = true; }
+    setBusy(false);
+    push({ type: 'scan', photo, demo, items: items.map((i) => ({ ...i, id: uid(), keep: true })) });
+  };
+
+  return (
+    <div className="pad stack16">
+      <div className="row between"><h1 className="h1">What's in your fridge?</h1><span className="fridge-art"><Food icon="fridge" size={50} /></span></div>
+      <button className="snap" onClick={() => fileRef.current.click()} disabled={busy}>
+        <span className="snap-ic"><I.Camera /></span>
+        <span className="grow left"><b>{busy ? 'Looking at your photo…' : 'Snap your fridge or pantry'}</b><span className="sm">AI finds your food and sorts it for you</span></span>
+        <I.Chevron size={18} />
+      </button>
+      <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={onPhoto} />
+
+      <section className="stack10">
+        <div className="row between"><h2 className="h2">My kitchen</h2><span className="muted sm">✓ Saved on this phone</span></div>
+        <div className="seg">
+          {[['fridge', 'Fridge'], ['pantry', 'Pantry'], ['meals', 'Meals']].map(([id, l]) => (
+            <button key={id} className={place === id ? 'on' : ''} onClick={() => setPlace(id)}>{l} · {counts[id]}</button>
+          ))}
+        </div>
+        {place !== 'meals' ? (
+          <div className="kitchen">
+            {state.kitchen.filter((k) => k.place === place).map((k) => (
+              <span className="kchip" key={k.id}>
+                <span onClick={() => update((s) => ({ kitchen: s.kitchen.map((x) => x.id === k.id ? { ...x, soon: !x.soon } : x) }))}>{k.name}</span>
+                {k.soon && <em>use soon</em>}
+                <button aria-label={'Remove ' + k.name} onClick={() => update((s) => ({ kitchen: s.kitchen.filter((x) => x.id !== k.id) }))}><I.X size={12} strokeWidth={3} /></button>
+              </span>
+            ))}
+            {adding ? (
+              <form className="add-inline" onSubmit={(e) => { e.preventDefault(); addItem(); }}>
+                <input autoFocus value={text} onChange={(e) => setText(e.target.value)} onBlur={addItem} placeholder="e.g. Avocado" />
+              </form>
+            ) : <button className="kadd" onClick={() => setAdding(true)}>+ Add</button>}
+          </div>
+        ) : (
+          <div className="stack10">
+            {state.meals.length === 0 && <p className="empty">When you cook a recipe, your leftovers show up here as meals.</p>}
+            {state.meals.map((m) => (
+              <div className="meal-row" key={m.id}>
+                <span className="thumb"><Food icon={m.icon} size={36} /></span>
+                <span className="grow"><b>{m.name}</b><span className="sm muted">{m.servings} serving{m.servings === 1 ? '' : 's'} left · {eatByLabel(m.eatBy)}</span></span>
+                <button className="mini-add" onClick={() => { update((s) => ({ meals: s.meals.map((x) => x.id === m.id ? { ...x, servings: x.servings - 1 } : x).filter((x) => x.servings > 0) })); say('Enjoy!'); }}>Ate one</button>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="hint">Tap an item to mark it "use soon". Tap × when it's gone.</p>
+      </section>
+
+      <section className="stack10">
+        <div className="row between"><h2 className="h2">You can make</h2><span className="muted sm">From your {state.kitchen.length} saved items</span></div>
+        {canMake.length === 0 && <p className="empty">Add a few items to My kitchen and recipes will show up here.</p>}
+        {canMake.map(({ r, have, total, missing }) => (
+          <div className="swap" key={r.id} onClick={() => push({ type: 'recipe', id: r.id })}>
+            <span className="thumb"><Food icon={iconOf(r)} size={40} /></span>
+            <span className="grow"><b className="name">{r.name}</b><span className="meta">{r.time} min · Have {have} of {total}</span></span>
+            {missing.length > 0 && <button className="btn dark tiny" onClick={(e) => { e.stopPropagation(); addToList(missing, 'For ' + r.name.toLowerCase()); }}>+ List</button>}
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function ScanResults({ state, update, pop, say, scan }) {
+  const [items, setItems] = useState(scan.items);
+  const keep = items.filter((i) => i.keep);
+  const save = () => {
+    update((s) => ({ kitchen: [...s.kitchen, ...keep.filter((i) => !s.kitchen.some((k) => sameFood(k.name, i.name))).map((i) => ({ id: uid(), name: i.name, place: i.place }))] }));
+    say(`Saved ${keep.length} items to My kitchen`);
+    pop();
+  };
+  const group = (place) => items.filter((i) => i.place === place);
+  return (
+    <div className="scroll pad stack16">
+      <button className="circle" onClick={pop}><I.Back /></button>
+      <img className="scan-photo" src={scan.photo} alt="Your fridge" />
+      <div>
+        <h1 className="h1">We found {items.length} items</h1>
+        <p className="muted">{scan.demo ? 'Demo results: AI scanning turns on once the app is connected (see the setup notes).' : 'Tap to uncheck anything we got wrong, or tap the place to move it.'}</p>
+      </div>
+      {['fridge', 'pantry'].map((p) => (
+        <section key={p} className="stack8">
+          <h2 className="h3">{p === 'fridge' ? 'Fridge' : 'Pantry'} · {group(p).length}</h2>
+          <div className="kitchen">
+            {group(p).map((i) => (
+              <span key={i.id} className={'kchip' + (i.keep ? '' : ' off') + (i.unsure ? ' unsure' : '')}>
+                <span onClick={() => setItems((xs) => xs.map((x) => x.id === i.id ? { ...x, keep: !x.keep } : x))}>{i.keep ? '✓ ' : ''}{i.name}{i.unsure ? '?' : ''}</span>
+                <button aria-label="Move" onClick={() => setItems((xs) => xs.map((x) => x.id === i.id ? { ...x, place: x.place === 'fridge' ? 'pantry' : 'fridge' } : x))}>⇄</button>
+              </span>
+            ))}
+          </div>
+        </section>
+      ))}
+      <button className="btn dark" onClick={save} disabled={!keep.length}>Save {keep.length} items to My kitchen</button>
+      <button className="link-btn" onClick={pop}>Retake photo</button>
+    </div>
+  );
+}
+
+function shrink(file) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, 1280 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = img.width * s; c.height = img.height * s;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      resolve(c.toDataURL('image/jpeg', 0.8));
+    };
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+/* ---------------- Recipes ---------------- */
+function RecipesTab({ state, update, push, say, toggleSave }) {
+  const [filter, setFilter] = useState('all');
+  const [link, setLink] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState('');
+  const [searching, setSearching] = useState(false);
+  const all = [...RECIPES, ...state.tiktoks.filter((t) => t.recipe).map((t) => t.recipe)];
+  const saved = all.filter((r) => state.saved.includes(r.id));
+  const cooked = all.filter((r) => state.cooked[r.id]);
+  let list = filter === 'cooked' ? cooked : filter === 'all' && q ? all : saved;
+  if (q) list = list.filter((r) => r.name.toLowerCase().includes(q.toLowerCase()));
+
+  const importTikTok = async (url) => {
+    url = url.trim();
+    if (!/tiktok\.com/.test(url)) return say('Paste a TikTok link first');
+    setBusy(true);
+    let entry;
+    try {
+      const res = await fetch('/.netlify/functions/tiktok', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+      if (!res.ok) throw new Error('import failed');
+      const data = await res.json();
+      const id = 'tt-' + uid();
+      const recipe = { ...data.recipe, id, craving: data.recipe.craving || '', icon: CRAVINGS.find((c) => c.id === data.recipe.craving)?.icon || 'italian', source: url };
+      recipe.ingredients = recipe.ingredients.map((i) => ({ ...i, aisle: i.aisle || guessAisle(i.item) }));
+      entry = { id, url, title: recipe.name, icon: recipe.icon, level: recipe.level, recipe };
+      update((s) => ({ saved: [...s.saved, id] }));
+      say('Saved a healthier version');
+    } catch (e) {
+      entry = { id: 'tt-' + uid(), url, title: 'Saved TikTok', icon: 'italian', level: 0 };
+      say('Saved the link. Healthier versions turn on once AI is connected');
+    }
+    update((s) => ({ tiktoks: [entry, ...s.tiktoks] }));
+    setLink(''); setBusy(false);
+  };
+  const paste = async () => {
+    if (link) return importTikTok(link);
+    try { const t = await navigator.clipboard.readText(); if (t) { setLink(t); importTikTok(t); } } catch (e) { say('Paste the link into the box'); }
+  };
+  const openTile = (t) => (t.recipe ? push({ type: 'recipe', id: t.recipe.id }) : t.url ? window.open(t.url, '_blank') : say('This is a sample TikTok'));
+
+  return (
+    <div className="pad stack16">
+      <div className="row between">
+        {searching ? <input className="search" autoFocus placeholder="Search recipes" value={q} onChange={(e) => setQ(e.target.value)} /> : <h1 className="h1">My recipes</h1>}
+        <button className="circle" onClick={() => { setSearching(!searching); setQ(''); }}>{searching ? <I.X /> : <I.Search />}</button>
+      </div>
+      <div className="chips">
+        {[['all', 'All'], ['saved', `Saved · ${saved.length}`], ['cooked', `Cooked · ${cooked.length}`], ['tiktok', `TikTok · ${state.tiktoks.length}`]].map(([id, l]) => (
+          <button key={id} className={'chip' + (filter === id ? ' on' : '')} onClick={() => setFilter(id)}>{l}</button>
+        ))}
+      </div>
+      <div className="paste">
+        <span className="paste-ic"><I.Link /></span>
+        <span className="grow">
+          <b>Saw a recipe on TikTok?</b>
+          <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste the link and we'll make it healthier" />
+        </span>
+        <button onClick={paste} disabled={busy}>{busy ? '…' : 'Paste'}</button>
+      </div>
+
+      {(filter === 'all' || filter === 'tiktok') && (
+        <section className="stack10">
+          <div className="row between"><h2 className="h2">Saved from TikTok</h2>{filter !== 'tiktok' && <button className="see" onClick={() => setFilter('tiktok')}>See all {state.tiktoks.length}</button>}</div>
+          <div className={filter === 'tiktok' ? 'tt-grid' : 'tt-row'}>
+            {state.tiktoks.map((t) => (
+              <div className="tt" key={t.id} onClick={() => openTile(t)}>
+                <div className="tt-thumb"><span className="tt-badge">TikTok</span><Food icon={t.icon} size={78} /><span className="tt-play"><I.Play /></span></div>
+                <b>{t.title}</b>
+                <span className="sm muted">{t.level ? `Made healthier · ${LEVELS[t.level]}` : 'Link saved'}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {filter !== 'tiktok' && (
+        <section className="stack10">
+          <h2 className="h2">{filter === 'cooked' ? 'Cooked before' : q && filter === 'all' ? 'Results' : 'Saved recipes'}</h2>
+          {list.length === 0 && <p className="empty">{filter === 'cooked' ? 'Recipes you cook show up here.' : 'Tap the bookmark on any recipe to save it here.'}</p>}
+          {list.map((r) => (
+            <div className="swap" key={r.id} onClick={() => push({ type: 'recipe', id: r.id })}>
+              <span className="thumb"><Food icon={iconOf(r)} size={40} /></span>
+              <span className="grow"><b className="name">{r.name}</b><span className="meta">{r.time} min{state.cooked[r.id] ? ` · Cooked ${state.cooked[r.id]}×` : ' · Not cooked yet'}</span></span>
+              <button className="icon-btn" onClick={(e) => { e.stopPropagation(); toggleSave(r.id); }}><I.Bookmark filled={state.saved.includes(r.id)} size={20} /></button>
+            </div>
+          ))}
+        </section>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- Grocery list ---------------- */
+function Grocery({ state, update, say }) {
+  const [adding, setAdding] = useState(false);
+  const [text, setText] = useState('');
+  const g = state.grocery;
+  const done = g.filter((x) => x.checked).length;
+  const recipes = new Set(g.map((x) => x.from).filter(Boolean)).size;
+  const add = (e) => {
+    e.preventDefault();
+    const item = text.trim(); if (!item) return;
+    update((s) => ({ grocery: [...s.grocery, { id: uid(), item: item[0].toUpperCase() + item.slice(1), amount: '', aisle: guessAisle(item), from: '', checked: false }] }));
+    setText('');
+  };
+  const share = async () => {
+    const txt = 'Grocery list\n' + g.filter((x) => !x.checked).map((x) => '• ' + x.item + (x.amount ? ` (${x.amount})` : '')).join('\n');
+    try { if (navigator.share) await navigator.share({ text: txt }); else { await navigator.clipboard.writeText(txt); say('List copied'); } } catch (e) { /* closed */ }
+  };
+  const moveToKitchen = () => {
+    update((s) => ({
+      kitchen: [...s.kitchen, ...s.grocery.filter((x) => x.checked && !s.kitchen.some((k) => sameFood(k.name, x.item))).map((x) => ({ id: uid(), name: x.item[0].toUpperCase() + x.item.slice(1), place: x.aisle === 'A' ? 'pantry' : 'fridge' }))],
+      grocery: s.grocery.filter((x) => !x.checked),
+    }));
+    say('Moved to My kitchen');
+  };
+  return (
+    <div className="pad stack16">
+      <div className="row between">
+        <h1 className="h1">Grocery list</h1>
+        <span className="row gap8">
+          <button className="circle primary" aria-label="Add item" onClick={() => setAdding(true)}><I.Plus /></button>
+          <button className="circle" aria-label="Share list" onClick={share}><I.Share size={18} /></button>
+        </span>
+      </div>
+      {adding && (
+        <form className="add-row" onSubmit={add}>
+          <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="Add an item, like avocados" />
+          <button type="submit">Add</button>
+          <button type="button" className="x" onClick={() => setAdding(false)}><I.X size={16} /></button>
+        </form>
+      )}
+      {g.length > 0 && (
+        <div className="progress">
+          <div className="row between"><b>{done} of {g.length} in your cart</b><span className="sm">From {recipes} recipe{recipes === 1 ? '' : 's'}</span></div>
+          <div className="bar"><i style={{ width: `${(done / g.length) * 100}%` }} /></div>
+        </div>
+      )}
+      {g.length === 0 && !adding && (
+        <div className="empty-big">
+          <Food icon="american" size={70} />
+          <b>Your list is empty</b>
+          <p className="muted">Open a recipe and tap "Add missing to grocery list", or tap + to add something.</p>
+        </div>
+      )}
+      {Object.entries(AISLES).map(([a, label]) => {
+        const rows = g.filter((x) => x.aisle === a);
+        if (!rows.length) return null;
+        return (
+          <section key={a} className="stack6">
+            <h3 className="aisle">{label}</h3>
+            <div className="card list">
+              {rows.map((x) => (
+                <div className="li" key={x.id}>
+                  <button className={'box' + (x.checked ? ' on' : '')} onClick={() => update((s) => ({ grocery: s.grocery.map((y) => y.id === x.id ? { ...y, checked: !y.checked } : y) }))}>{x.checked && <I.Check size={14} strokeWidth={3} />}</button>
+                  <span className="grow"><b className={x.checked ? 'strike' : ''}>{x.item}{x.amount ? <span className="amt"> · {x.amount}</span> : null}</b>{x.from && <span className="sm muted">{x.from}</span>}</span>
+                  <button className="del" aria-label="Remove" onClick={() => update((s) => ({ grocery: s.grocery.filter((y) => y.id !== x.id) }))}><I.X size={14} /></button>
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+      {done > 0 && <button className="btn dark" onClick={moveToKitchen}>Put {done} bought item{done === 1 ? '' : 's'} in My kitchen</button>}
+    </div>
+  );
+}
