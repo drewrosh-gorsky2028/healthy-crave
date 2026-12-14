@@ -13,7 +13,7 @@ export function recipesFor(state) {
   }
   return cache[key];
 }
-export const levelName = (state, lvl) => (state.style === 'comfort' ? COMFORT_LEVELS : LEVELS)[lvl] || 'Healthier';
+export const levelName = (state, lvl) => (state.style === 'comfort' ? COMFORT_LEVELS : LEVELS)[lvl] || 'From TikTok';
 
 
 const KEY = 'healthy-cravings-v1';

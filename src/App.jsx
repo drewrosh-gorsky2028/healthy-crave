@@ -517,10 +517,10 @@ function RecipesTab({ state, update, push, say, toggleSave }) {
       recipe.ingredients = recipe.ingredients.map((i) => ({ ...i, aisle: i.aisle || guessAisle(i.item) }));
       entry = { id, url, title: recipe.name, icon: recipe.icon, level: recipe.level, recipe };
       update((s) => ({ saved: [...s.saved, id] }));
-      say('Saved a healthier version');
+      say('Recipe saved');
     } catch (e) {
       entry = { id: 'tt-' + uid(), url, title: 'Saved TikTok', icon: 'italian', level: 0 };
-      say('Saved the link. Healthier versions turn on once AI is connected');
+      say('Link saved. Recipe import turns on once AI is connected');
     }
     update((s) => ({ tiktoks: [entry, ...s.tiktoks] }));
     setLink(''); setBusy(false);
@@ -546,7 +546,7 @@ function RecipesTab({ state, update, push, say, toggleSave }) {
         <span className="paste-ic"><I.Link /></span>
         <span className="grow">
           <b>Saw a recipe on TikTok?</b>
-          <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste the link and we'll make it healthier" />
+          <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste the link to save the recipe" />
         </span>
         <button onClick={paste} disabled={busy}>{busy ? '…' : 'Paste'}</button>
       </div>
@@ -559,7 +559,7 @@ function RecipesTab({ state, update, push, say, toggleSave }) {
               <div className="tt" key={t.id} onClick={() => openTile(t)}>
                 <div className="tt-thumb"><span className="tt-badge">TikTok</span><Food icon={t.icon} size={78} /><span className="tt-play"><I.Play /></span></div>
                 <b>{t.title}</b>
-                <span className="sm muted">{t.level ? `Made healthier · ${levelName(state, t.level)}` : 'Link saved'}</span>
+                <span className="sm muted">{t.recipe ? 'Recipe saved' : t.url ? 'Link saved' : 'Sample'}</span>
               </div>
             ))}
           </div>

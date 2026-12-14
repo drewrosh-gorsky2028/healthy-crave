@@ -1,4 +1,4 @@
-// POST { url } -> { recipe } : reads the TikTok's public title/caption and writes a healthier version.
+// POST { url } -> { recipe } : reads the TikTok's public title/caption and saves the creator's recipe as-is, linked to the video.
 import { askClaude, reply } from '../lib/claude.mjs';
 
 const CRAVINGS = 'pizza, burgers, chinese, american, mexican, italian, sushi, indian, thai, chicken, fries, mac, icecream, donuts, chips, soda';
@@ -15,11 +15,11 @@ export default async (req) => {
     } catch (e) { /* caption not available */ }
     const recipe = await askClaude([{ type: 'text', text:
       `A user saved this TikTok recipe video.\nLink: ${url}\nCreator: ${author}\nCaption: ${caption || '(no caption available)'}\n\n` +
-      `Work out the dish it most likely shows, then write a healthier version that keeps the flavor. ` +
-      `Reply with JSON only, in this shape: {"name":"Healthier ...","time":25,"servings":4,"level":2,"craving":"one of: ${CRAVINGS}",` +
-      `"swapNote":"One sentence on what you made healthier.","ingredients":[{"amount":"1 cup","item":"Greek yogurt","aisle":"D"}],"steps":["..."]}. ` +
-      `level is 1 (lighter), 2 (balanced) or 3 (super healthy). aisle is P produce, D dairy and eggs, M meat and fish, or A pantry. ` +
-      `Use short plain ingredient names and 4 to 6 short steps.` }]);
+      `Write out the recipe exactly as the creator makes it. Do NOT make it healthier or change it. ` +
+      `If the caption lists ingredients or steps, use those. If it doesn't, give the standard version of the dish the video shows. ` +
+      `Reply with JSON only, in this shape: {"name":"Dish name","time":25,"servings":4,"craving":"one of: ${CRAVINGS}",` +
+      `"ingredients":[{"amount":"1 cup","item":"Greek yogurt","aisle":"D"}],"steps":["..."]}. ` +
+      `aisle is P produce, D dairy and eggs, M meat and fish, or A pantry. Use short plain ingredient names and include the seasonings. 4 to 8 short steps.` }]);
     return reply({ recipe });
   } catch (e) {
     return reply({ error: String(e.message || e) }, 500);
