@@ -13,6 +13,7 @@ export const CRAVINGS = [
   { id: 'italian', label: 'Italian', icon: 'italian' },
   { id: 'sushi', label: 'Sushi', icon: 'sushi' },
   { id: 'indian', label: 'Indian', icon: 'indian' },
+  { id: 'salad', label: 'Salad', icon: 'salad' },
   { id: 'thai', label: 'Thai', icon: 'thai' },
   { id: 'chicken', label: 'Chicken', icon: 'chicken' },
   { id: 'fries', label: 'Fries', icon: 'fries' },

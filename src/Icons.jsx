@@ -22,3 +22,4 @@ export const Gear = (p) => <S {...p}><circle cx="12" cy="12" r="3" /><path d="M1
 export const Star = ({ filled, ...p }) => <S {...p}><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" fill={filled ? 'currentColor' : 'none'} /></S>;
 export const Heart = ({ filled, ...p }) => <S {...p}><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill={filled ? "currentColor" : "none"} /></S>;
 export const Send = (p) => <S {...p}><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z" /></S>;
+export const Pencil = (p) => <S {...p}><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M14 6l4 4" /></S>;

@@ -172,6 +172,16 @@ export const HEALTHY = [
   H('soda', 3, 'Sparkling berry-mint water', 5, 2,
     ['½ cup|strawberries|P', '1 handful|mint|P', '1|limes|P', '2 cups|sparkling water|A'],
     ['Muddle the berries and mint.', 'Add lime juice.', 'Top with sparkling water.', 'Serve over ice.']),
+
+  H('salad', 1, 'Chicken Caesar with yogurt dressing', 20, 2,
+    ['2|chicken breast|M', '1 tsp|garlic powder|A', '1 tsp|smoked paprika|A', '1 head|romaine|P', '½ cup|Greek yogurt|D', '¼ cup|parmesan|D', '1|lemon|P', '1 tsp|Dijon mustard|A', '1 tsp|Worcestershire sauce|A', '1 clove|garlic|P', '1 cup|croutons|A', ...SP],
+    ['Season the chicken with garlic powder, paprika, salt and pepper and cook 6 minutes per side. Slice.', 'Whisk yogurt, half the parmesan, lemon juice, mustard, Worcestershire, grated garlic, salt and lots of pepper.', 'Toss the chopped romaine with the dressing.', 'Top with chicken, croutons and the rest of the parmesan.']),
+  H('salad', 2, 'Southwest chicken salad with cilantro-lime dressing', 25, 2,
+    ['2|chicken breast|M', '1 tsp|chili powder|A', '1 tsp|cumin|A', '1 head|romaine|P', '1 can|black beans|A', '1 cup|corn|P', '1 cup|cherry tomatoes|P', '1|avocado|P', '¼ cup|Greek yogurt|D', '2|limes|P', '1 handful|cilantro|P', '1 tbsp|olive oil|A', ...SP],
+    ['Rub the chicken with chili powder, cumin, salt and pepper and cook 6 minutes per side. Slice.', 'Blend yogurt, lime juice, cilantro, olive oil and a pinch of salt for the dressing.', 'Toss romaine, beans, corn, tomatoes and avocado.', 'Top with chicken and drizzle with the dressing.']),
+  H('salad', 3, 'Mediterranean chickpea quinoa salad', 20, 4,
+    ['1 cup|quinoa|A', '1 can|chickpeas|A', '1|cucumber|P', '1 cup|cherry tomatoes|P', '¼|red onion|P', '¼ cup|kalamata olives|A', '¼ cup|feta|D', '1 handful|parsley|P', '3 tbsp|olive oil|A', '1|lemon|P', '1 tsp|dried oregano|A', ...SP],
+    ['Cook the quinoa in salted water and let it cool.', 'Chop the cucumber, tomatoes, onion and parsley.', 'Whisk olive oil, lemon juice, oregano, ½ tsp salt and pepper.', 'Toss everything with the chickpeas, olives and feta.']),
 ];
 
 // Better comfort food: real-deal flavor, homemade, smarter than takeout.
@@ -287,6 +297,12 @@ export const COMFORT_NEW = [
   C('soda', 2, 'Fresh lemonade spritz', 5, 2,
     ['2|lemon|P', '2 tbsp|honey|A', '1 handful|mint|P', '2 cups|sparkling water|A'],
     ['Juice the lemons.', 'Stir in honey until dissolved.', 'Muddle the mint.', 'Top with sparkling water and ice.']),
+  C('salad', 1, 'Crispy chicken bacon ranch salad', 30, 2,
+    ['2|chicken tenders|M', '½ cup|panko|A', '1|eggs|D', '1 tsp|garlic powder|A', '1 tsp|paprika|A', '4 slices|bacon|M', '1 head|romaine|P', '1 cup|cherry tomatoes|P', '½ cup|shredded cheddar|D', '¼ cup|ranch dressing|D', ...SP],
+    ['Heat the oven to 425°F. Season the chicken with salt, pepper and the spices, dip in egg, then panko. Bake 18 minutes.', 'Crisp the bacon and crumble it.', 'Toss romaine, tomatoes and cheddar with the ranch.', 'Top with sliced crispy chicken and bacon.']),
+  C('salad', 2, 'Steakhouse wedge salad', 25, 2,
+    ['8 oz|sirloin steak|M', '1 head|iceberg lettuce|P', '1 cup|cherry tomatoes|P', '¼ cup|blue cheese crumbles|D', '¼ cup|Greek yogurt|D', '2 tbsp|light mayo|A', '1 tsp|Worcestershire sauce|A', '1|lemon|P', '2|green onions|P', '1 tsp|garlic powder|A', ...SP],
+    ['Season the steak with garlic powder, salt and pepper. Sear 4 minutes per side, rest, then slice.', 'Mix yogurt, mayo, half the blue cheese, Worcestershire, lemon juice and pepper.', 'Cut the iceberg into wedges.', 'Top with dressing, tomatoes, steak, green onions and the rest of the blue cheese.']),
 ];
 
 // Gluten-free swaps. Applied to ingredient names when the gluten-free switch is on.
@@ -308,6 +324,8 @@ export const GF_SWAPS = [
   [/^oyster sauce$/i, 'gluten-free oyster sauce'],
   [/^(naan|naan flatbreads)$/i, 'gluten-free naan'],
   [/^Worcestershire sauce$/i, 'gluten-free Worcestershire sauce'],
+  [/^croutons$/i, 'gluten-free croutons'],
+  [/^ranch dressing$/i, 'ranch dressing (check label for gluten-free)'],
   [/^crushed pretzels$/i, 'gluten-free pretzels, crushed'],
   [/^hard taco shells$/i, 'corn taco shells'],
   [/^taco seasoning$/i, 'gluten-free taco seasoning'],

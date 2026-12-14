@@ -36,12 +36,17 @@ const initial = () => ({
   myName: '',
   couple: null,
   lastSeen: 0,
+  custom: [],
+  edits: {},
+  hidden: [],
 });
 
 export function useStore() {
   const [state, setState] = useState(() => {
     let st = initial();
     try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.kitchen) st = { ...st, ...s }; } catch (e) { /* first visit */ }
+    const guess = { italian: 'italian', chicken: 'chicken', donuts: 'donuts' };
+    st.tiktoks = (st.tiktoks || []).map((t) => (t.recipe ? t : { ...t, recipe: { id: 'tt-' + t.id, name: t.title, icon: t.icon, craving: guess[t.icon] || '', time: 0, servings: 2, level: 0, ingredients: [], steps: [], source: t.url || '' } }));
     // A shared link like /?style=comfort&gf=0 sets up that version of the app.
     const q = new URLSearchParams(location.search);
     if (q.get('style') === 'comfort' || q.get('style') === 'healthy') st.style = q.get('style');
@@ -63,7 +68,32 @@ export const sameFood = (a, b) => {
   return x === y || (x.length > 3 && y.includes(x)) || (y.length > 3 && x.includes(y));
 };
 
-export const getRecipe = (state, id) => recipesFor(state).find((r) => r.id === id) || recipesFor({ ...state, style: state.style === 'comfort' ? 'healthy' : 'comfort' }).find((r) => r.id === id) || state.tiktoks.find((t) => t.recipe && t.recipe.id === id)?.recipe;
+// Every recipe the person sees: built-ins (with their edits, minus deleted ones), their own, and TikTok recipes.
+export function allRecipes(state) {
+  const hidden = new Set(state.hidden || []);
+  const edits = state.edits || {};
+  const base = recipesFor(state).filter((r) => !hidden.has(r.id)).map((r) => (edits[r.id] ? { ...r, ...edits[r.id], edited: true } : r));
+  const custom = (state.custom || []).map((r) => ({ ...r, mine: true }));
+  const tt = (state.tiktoks || []).filter((t) => t.recipe).map((t) => ({ ...t.recipe, tiktok: true }));
+  return [...base, ...custom, ...tt];
+}
+export const getRecipe = (state, id) => {
+  const r = allRecipes(state).find((x) => x.id === id);
+  if (r) return r;
+  const other = recipesFor({ ...state, style: state.style === 'comfort' ? 'healthy' : 'comfort' }).find((x) => x.id === id);
+  return other ? ((state.edits || {})[id] ? { ...other, ...state.edits[id], edited: true } : other) : null;
+};
+// Returns a state change that applies `patch` to recipe `id`, wherever it lives.
+export function patchRecipe(s, id, patch) {
+  if ((s.custom || []).some((r) => r.id === id)) return { custom: s.custom.map((r) => (r.id === id ? { ...r, ...patch } : r)) };
+  if (s.tiktoks.some((t) => t.recipe && t.recipe.id === id)) return { tiktoks: s.tiktoks.map((t) => (t.recipe && t.recipe.id === id ? { ...t, title: patch.name || t.title, icon: patch.icon || t.icon, recipe: { ...t.recipe, ...patch } } : t)) };
+  return { edits: { ...(s.edits || {}), [id]: { ...((s.edits || {})[id] || {}), ...patch } } };
+}
+export function removeRecipe(s, id) {
+  if ((s.custom || []).some((r) => r.id === id)) return { custom: s.custom.filter((r) => r.id !== id) };
+  if (s.tiktoks.some((t) => t.recipe && t.recipe.id === id)) return { tiktoks: s.tiktoks.filter((t) => !(t.recipe && t.recipe.id === id)) };
+  return { hidden: [...new Set([...(s.hidden || []), id])] };
+}
 
 export const haveIt = (kitchen, item) => kitchen.some((k) => sameFood(k.name, item));
 
