@@ -1,5 +1,20 @@
 import { useEffect, useState } from 'react';
-import { RECIPES, STARTER_KITCHEN, STARTER_TIKTOKS } from './data.js';
+import { HEALTHY, COMFORT_NEW, GF_SWAPS, LEVELS, COMFORT_LEVELS, STARTER_KITCHEN, STARTER_TIKTOKS } from './data.js';
+
+const gfItem = (name) => { for (const [re, to] of GF_SWAPS) if (re.test(name)) return name.replace(re, to); return name; };
+const toGF = (r) => ({ ...r, gf: true, ingredients: r.ingredients.map((i) => ({ ...i, item: gfItem(i.item) })), steps: r.steps.map((t) => t.replace(/soy sauce/g, 'tamari')) });
+const cache = {};
+// The recipe list for the chosen style, with gluten-free swaps when that switch is on.
+export function recipesFor(state) {
+  const key = state.style + (state.gf ? '-gf' : '');
+  if (!cache[key]) {
+    const base = state.style === 'comfort' ? [...COMFORT_NEW, ...HEALTHY.filter((r) => r.level === 1).map((r) => ({ ...r, level: 3 }))] : HEALTHY;
+    cache[key] = state.gf ? base.map(toGF) : base;
+  }
+  return cache[key];
+}
+export const levelName = (state, lvl) => (state.style === 'comfort' ? COMFORT_LEVELS : LEVELS)[lvl] || 'Healthier';
+
 
 const KEY = 'healthy-cravings-v1';
 let n = Date.now();
@@ -14,12 +29,21 @@ const initial = () => ({
   tiktoks: STARTER_TIKTOKS,
   level: 2,
   craving: 'pizza',
+  style: 'healthy',
+  gf: true,
+  log: [],
 });
 
 export function useStore() {
   const [state, setState] = useState(() => {
-    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.kitchen) return { ...initial(), ...s }; } catch (e) { /* first visit */ }
-    return initial();
+    let st = initial();
+    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.kitchen) st = { ...st, ...s }; } catch (e) { /* first visit */ }
+    // A shared link like /?style=comfort&gf=0 sets up that version of the app.
+    const q = new URLSearchParams(location.search);
+    if (q.get('style') === 'comfort' || q.get('style') === 'healthy') st.style = q.get('style');
+    if (q.get('gf') === '0' || q.get('gf') === '1') st.gf = q.get('gf') === '1';
+    if (q.has('style') || q.has('gf')) history.replaceState(null, '', '/');
+    return st;
   });
   useEffect(() => { localStorage.setItem(KEY, JSON.stringify(state)); }, [state]);
   const update = (fn) => setState((s) => ({ ...s, ...fn(s) }));
@@ -34,7 +58,7 @@ export const sameFood = (a, b) => {
   return x === y || (x.length > 3 && y.includes(x)) || (y.length > 3 && x.includes(y));
 };
 
-export const getRecipe = (state, id) => RECIPES.find((r) => r.id === id) || state.tiktoks.find((t) => t.recipe && t.recipe.id === id)?.recipe;
+export const getRecipe = (state, id) => recipesFor(state).find((r) => r.id === id) || recipesFor({ ...state, style: state.style === 'comfort' ? 'healthy' : 'comfort' }).find((r) => r.id === id) || state.tiktoks.find((t) => t.recipe && t.recipe.id === id)?.recipe;
 
 export const haveIt = (kitchen, item) => kitchen.some((k) => sameFood(k.name, item));
 
