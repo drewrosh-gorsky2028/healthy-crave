@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CRAVINGS, AISLES, DEMO_SCAN } from './data.js';
 import { useStore, recipesFor, levelName, uid, getRecipe, haveIt, matchInfo, guessAisle, guessPlace, eatByLabel, sameFood } from './store.js';
 import * as I from './Icons.jsx';
+import { useCouple, usePhoto, timeAgo, coupleApi } from './couple.js';
 
 const Food = ({ icon, size = 44 }) => <img className="food" src={`/icons/${icon}.png`} width={size} height={size} alt="" />;
 const cap = (t) => t ? t[0].toUpperCase() + t.slice(1) : t;
@@ -10,7 +11,7 @@ const iconOf = (r) => r.icon || cravingOf(r)?.icon || 'fridge';
 
 export default function App() {
   const [state, update] = useStore();
-  const [tab, setTab] = useState('home');
+  const [tab, setTab] = useState(state.pendingJoin ? 'us' : 'home');
   const [stack, setStack] = useState([]);
   const [toast, setToast] = useState('');
   const push = (v) => setStack((s) => [...s, v]);
@@ -27,7 +28,8 @@ export default function App() {
   };
   const toggleSave = (id) => update((s) => ({ saved: s.saved.includes(id) ? s.saved.filter((x) => x !== id) : [...s.saved, id] }));
 
-  const ctx = { state, update, push, pop, setTab, say, addToList, toggleSave };
+  const couple = useCouple(state, update);
+  const ctx = { state, update, push, pop, setTab, say, addToList, toggleSave, couple };
   const top = stack[stack.length - 1];
   const left = state.grocery.filter((g) => !g.checked).length;
 
@@ -38,11 +40,12 @@ export default function App() {
         {tab === 'fridge' && <FridgeTab {...ctx} />}
         {tab === 'recipes' && <RecipesTab {...ctx} />}
         {tab === 'grocery' && <Grocery {...ctx} />}
+        {tab === 'us' && <Us {...ctx} />}
       </main>
       <nav className="tabbar">
-        {[['home', 'Cravings', I.Home], ['fridge', 'Fridge', I.Fridge], ['recipes', 'Recipes', I.Book], ['grocery', 'Grocery list', I.List]].map(([id, label, Ic]) => (
+        {[['home', 'Cravings', I.Home], ['fridge', 'Fridge', I.Fridge], ['us', 'Us', I.Heart], ['recipes', 'Recipes', I.Book], ['grocery', 'Grocery', I.List]].map(([id, label, Ic]) => (
           <button key={id} className={'tab' + (tab === id ? ' on' : '')} onClick={() => { setTab(id); setStack([]); }}>
-            <span className="tab-ic"><Ic />{id === 'grocery' && left > 0 && <b className="badge">{left}</b>}</span>
+            <span className="tab-ic"><Ic />{id === 'grocery' && left > 0 && <b className="badge">{left}</b>}{id === 'us' && couple.unseen > 0 && tab !== 'us' && <b className="badge">{couple.unseen}</b>}</span>
             <span>{label}</span>
           </button>
         ))}
@@ -138,8 +141,9 @@ function Home({ state, update, push, setTab, toggleSave }) {
 }
 
 /* ---------------- Recipe detail ---------------- */
-function RecipeDetail({ state, pop, push, addToList, toggleSave, id }) {
+function RecipeDetail({ state, pop, push, addToList, toggleSave, id, couple, say }) {
   const r = getRecipe(state, id);
+  useEffect(() => { couple.refresh(); }, []);
   if (!r) return <div className="pad"><button className="circle" onClick={pop}><I.Back /></button><p>Recipe not found.</p></div>;
   const m = matchInfo(state.kitchen, r);
   return (
@@ -187,13 +191,14 @@ function RecipeDetail({ state, pop, push, addToList, toggleSave, id }) {
         <CookLog state={state} id={r.id} />
         {r.source && <a className="btn ghost" href={r.source} target="_blank" rel="noreferrer">Watch the original TikTok</a>}
         <button className="btn primary" onClick={() => push({ type: 'cooked', id: r.id })}>I cooked this!</button>
+        {couple.partner && <button className="btn ghost row gap8 just-center" onClick={() => couple.call('post', { post: { type: 'invite', recipeId: r.id, recipeName: r.name, icon: iconOf(r), message: 'Cook this with me?' } }).then(() => say(`Sent to ${couple.partner.name} 💌`)).catch((e) => say(e.message))}><I.Heart size={18} /> Cook this with {couple.partner.name}</button>}
       </div>
     </div>
   );
 }
 
 /* ---------------- Cooked it! ---------------- */
-function Cooked({ state, update, pop, say, id }) {
+function Cooked({ state, update, pop, say, id, couple }) {
   const r = getRecipe(state, id);
   const used = state.kitchen.filter((k) => r.ingredients.some((i) => sameFood(k.name, i.item)) && !/^(salt|black pepper)$/i.test(k.name));
   const [gone, setGone] = useState(() => Object.fromEntries(used.map((k) => [k.id, k.place === 'fridge'])));
@@ -202,6 +207,8 @@ function Cooked({ state, update, pop, say, id }) {
   const [stars, setStars] = useState(0);
   const [again, setAgain] = useState(null);
   const [notes, setNotes] = useState('');
+  const [shareIt, setShareIt] = useState(true);
+  useEffect(() => { couple.refresh(); }, []);
   const camRef = useRef();
   const onPhoto = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) setPhoto(await shrink(f, 640, 0.7)); };
   const finish = (left) => {
@@ -211,6 +218,10 @@ function Cooked({ state, update, pop, say, id }) {
       cooked: { ...s.cooked, [r.id]: (s.cooked[r.id] || 0) + 1 },
       log: [{ id: uid(), recipeId: r.id, name: r.name, icon: iconOf(r), photo, stars, again, notes: notes.trim(), date: Date.now() }, ...(s.log || [])],
     }));
+    if (state.couple && shareIt) {
+      couple.call('post', { post: { type: 'cooked', recipeId: r.id, recipeName: r.name, icon: iconOf(r), photo, stars, again, notes: notes.trim() } })
+        .then(() => say(couple.partner ? `Shared with ${couple.partner.name} 💕` : 'Shared to your space 💕')).catch(() => say('Saved, but sharing failed. Check your connection'));
+    }
     say(left > 0 ? 'Saved! Leftovers are in your fridge' : 'Saved! Kitchen updated');
     pop(); pop();
   };
@@ -261,6 +272,12 @@ function Cooked({ state, update, pop, say, id }) {
           <button onClick={() => setServings((s) => Math.max(1, s - 1))}>−</button><b>{servings}</b><button onClick={() => setServings((s) => s + 1)}>+</button>
         </span>
       </div>
+      {state.couple && (
+        <button className="option" onClick={() => setShareIt(!shareIt)}>
+          <span className="grow left"><b>Share with {couple.partner ? couple.partner.name : 'your space'}</b><span className="sm muted">Your photo, stars and notes go to your shared feed.</span></span>
+          <span className={'switch' + (shareIt ? ' on' : '')}><i /></span>
+        </button>
+      )}
       <button className="btn dark" onClick={() => finish(servings)}>Save and update My kitchen</button>
       <button className="link-btn" onClick={() => finish(0)}>Didn't make leftovers</button>
     </div>
@@ -639,5 +656,115 @@ function Grocery({ state, update, say }) {
       })}
       {done > 0 && <button className="btn dark" onClick={moveToKitchen}>Put {done} bought item{done === 1 ? '' : 's'} in My kitchen</button>}
     </div>
+  );
+}
+
+/* ---------------- Us (couples space) ---------------- */
+function Us({ state, update, push, say, couple }) {
+  const [name, setName] = useState(state.myName || '');
+  const [code, setCode] = useState(state.pendingJoin || '');
+  const [mode, setMode] = useState(state.pendingJoin ? 'join' : '');
+  const [busy, setBusy] = useState(false);
+  const { feed, partner } = couple;
+  useEffect(() => { if (feed) update(() => ({ lastSeen: Date.now() })); }, [feed]);
+  useEffect(() => { couple.refresh(); }, []);
+
+  const go = async (action) => {
+    if (!name.trim()) return say('Add your name first');
+    setBusy(true);
+    try {
+      const data = await coupleApi({ action, deviceId: state.deviceId, name: name.trim(), code: code.trim().toUpperCase() });
+      update(() => ({ couple: { code: data.code }, myName: name.trim(), pendingJoin: null }));
+    } catch (e) { say(e.message); }
+    setBusy(false);
+  };
+  const invite = async () => {
+    const url = `${location.origin}/?join=${couple.code}&style=comfort&gf=0`;
+    const text = `Join our cooking space on Healthy Cravings! Code: ${couple.code}`;
+    try { if (navigator.share) await navigator.share({ title: 'Cook with me', text, url }); else { await navigator.clipboard.writeText(url); say('Invite link copied'); } } catch (e) { /* closed */ }
+  };
+
+  if (!state.couple) {
+    return (
+      <div className="pad stack16">
+        <div className="us-hero">
+          <span className="us-hearts"><Food icon="italian" size={56} /><I.Heart filled size={26} /><Food icon="burgers" size={56} /></span>
+          <h1 className="h1">Cook together, from anywhere</h1>
+          <p className="muted">Pair with your person. Every meal you cook shows up in a shared feed with your photo, stars and notes, and you can send each other "cook this with me."</p>
+        </div>
+        <label className="field"><span>Your name</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Drew" maxLength={30} /></label>
+        {mode !== 'join' ? (
+          <>
+            <button className="btn primary" disabled={busy} onClick={() => go('create')}>{busy ? 'Starting…' : 'Start our space'}</button>
+            <button className="btn ghost" onClick={() => setMode('join')}>I have a code</button>
+          </>
+        ) : (
+          <>
+            <label className="field"><span>Their code</span><input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="8 letters, like XVZF CAR5" maxLength={12} /></label>
+            <button className="btn primary" disabled={busy} onClick={() => go('join')}>{busy ? 'Joining…' : 'Join their space'}</button>
+            <button className="link-btn" onClick={() => setMode('')}>Start a new space instead</button>
+          </>
+        )}
+        <p className="hint">Only the two of you can see your space. Anyone with your code can join until two people are in, so only send it to your person.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pad stack16">
+      <div className="row between">
+        <div>
+          <h1 className="h1">{partner ? `You & ${partner.name}` : 'Our kitchen'}</h1>
+          <p className="muted sm">{partner ? 'Your shared cooking feed' : 'Waiting for your person to join'}</p>
+        </div>
+        <span className="avatars"><span className="av me">{(couple.me?.name || state.myName || '?')[0]}</span><span className={'av' + (partner ? '' : ' empty')}>{partner ? partner.name[0] : '?'}</span></span>
+      </div>
+      {couple.error && <p className="empty">{couple.error}</p>}
+      {!partner && (
+        <div className="invite-card stack10">
+          <b>Invite your person</b>
+          <p className="sm">Send them your link. Or have them open the app, tap Us, then "I have a code".</p>
+          <div className="code">{couple.code}</div>
+          <button className="btn dark" onClick={invite}>Send invite link</button>
+          <p className="hint">The invite link opens the "Better comfort food" version with gluten-free off. They can change it in Settings.</p>
+        </div>
+      )}
+      {!feed && !couple.error && <p className="empty">Loading your feed…</p>}
+      {feed && feed.posts.length === 0 && partner && <p className="empty">Nothing here yet. Cook something and tap "I cooked this!", and it will show up here for {partner.name}.</p>}
+      {feed && feed.posts.map((p) => <Post key={p.id} post={p} {...{ state, push, couple, say }} />)}
+      {partner && <button className="link-btn" onClick={invite}>Code: {couple.code}</button>}
+    </div>
+  );
+}
+
+function Post({ post, state, push, couple, say }) {
+  const photo = usePhoto(couple, post);
+  const [text, setText] = useState('');
+  const who = (id) => couple.feed.members.find((m) => m.id === id)?.name || 'Someone';
+  const mine = post.author === state.deviceId;
+  const recipe = getRecipe(state, post.recipeId);
+  const send = (e) => { e.preventDefault(); if (!text.trim()) return; couple.call('comment', { postId: post.id, text }).catch((er) => say(er.message)); setText(''); };
+  return (
+    <article className={'post' + (post.type === 'invite' ? ' invite' : '')}>
+      <header className="row gap8">
+        <span className={'av sm' + (mine ? ' me' : '')}>{who(post.author)[0]}</span>
+        <span className="grow"><span className="sm"><b>{mine ? 'You' : who(post.author)}</b> {post.type === 'invite' ? (mine ? 'sent a “cook this with me”' : 'wants to cook this with you') : 'cooked'}</span><span className="hint">{timeAgo(post.date)}</span></span>
+      </header>
+      {post.type === 'cooked' && (photo ? <img className="post-photo" src={photo} alt={post.recipeName} /> : <div className="post-photo ph"><Food icon={post.icon || 'fridge'} size={90} /></div>)}
+      <button className="post-recipe" onClick={() => recipe ? push({ type: 'recipe', id: recipe.id }) : say('That recipe isn’t in your app yet')}>
+        {post.type === 'invite' && <span className="thumb"><Food icon={post.icon || 'fridge'} size={40} /></span>}
+        <span className="grow left"><b>{post.recipeName}</b>{post.type === 'invite' ? <span className="sm accent">{post.message || 'Cook this with me?'} Tap to open the recipe</span> : <span className="row gap6">{post.stars ? <StarsRow n={post.stars} /> : null}{post.again === true && <span className="tag">Would make again</span>}</span>}</span>
+        <I.Chevron size={16} />
+      </button>
+      {post.notes && <p className="post-notes">“{post.notes}”</p>}
+      <div className="reacts">
+        {['❤️', '😋', '🔥', '👏'].map((e) => {
+          const who = post.reactions[e] || [];
+          return <button key={e} className={'react' + (who.includes(state.deviceId) ? ' on' : '')} onClick={() => couple.call('react', { postId: post.id, emoji: e }).catch((er) => say(er.message))}>{e}{who.length ? <span>{who.length}</span> : null}</button>;
+        })}
+      </div>
+      {post.comments.length > 0 && <div className="comments">{post.comments.map((c) => <p key={c.id}><b>{c.author === state.deviceId ? 'You' : who(c.author)}</b> {c.text}</p>)}</div>}
+      <form className="comment-box" onSubmit={send}><input value={text} onChange={(e) => setText(e.target.value)} placeholder="Say something sweet…" maxLength={300} /><button aria-label="Send"><I.Send size={16} /></button></form>
+    </article>
   );
 }

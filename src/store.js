@@ -32,6 +32,10 @@ const initial = () => ({
   style: 'healthy',
   gf: true,
   log: [],
+  deviceId: 'd-' + Math.random().toString(36).slice(2, 12),
+  myName: '',
+  couple: null,
+  lastSeen: 0,
 });
 
 export function useStore() {
@@ -42,7 +46,8 @@ export function useStore() {
     const q = new URLSearchParams(location.search);
     if (q.get('style') === 'comfort' || q.get('style') === 'healthy') st.style = q.get('style');
     if (q.get('gf') === '0' || q.get('gf') === '1') st.gf = q.get('gf') === '1';
-    if (q.has('style') || q.has('gf')) history.replaceState(null, '', '/');
+    if (q.get('join')) st.pendingJoin = q.get('join').toUpperCase().slice(0, 12);
+    if (q.has('style') || q.has('gf') || q.has('join')) history.replaceState(null, '', '/');
     return st;
   });
   useEffect(() => { localStorage.setItem(KEY, JSON.stringify(state)); }, [state]);

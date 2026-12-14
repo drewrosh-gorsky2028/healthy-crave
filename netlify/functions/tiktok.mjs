@@ -1,5 +1,5 @@
 // POST { url } -> { recipe } : reads the TikTok's public title/caption and writes a healthier version.
-import { askClaude, reply } from './claude.mjs';
+import { askClaude, reply } from '../lib/claude.mjs';
 
 const CRAVINGS = 'pizza, burgers, chinese, american, mexican, italian, sushi, indian, thai, chicken, fries, mac, icecream, donuts, chips, soda';
 

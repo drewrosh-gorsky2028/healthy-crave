@@ -1,5 +1,5 @@
 // POST { image: base64 JPEG } -> { items: [{ name, place: "fridge"|"pantry", unsure? }] }
-import { askClaude, reply } from './claude.mjs';
+import { askClaude, reply } from '../lib/claude.mjs';
 
 export default async (req) => {
   if (req.method !== 'POST') return reply({ error: 'POST only' }, 405);

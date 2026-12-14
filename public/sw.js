@@ -1,5 +1,5 @@
 // Simple offline cache: serve from network, fall back to cache.
-const C = 'hc-v2';
+const C = 'hc-v3';
 self.addEventListener('install', (e) => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {

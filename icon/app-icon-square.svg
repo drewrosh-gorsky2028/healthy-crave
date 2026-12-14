@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#F2AE8E"/><stop offset="1" stop-color="#DF8E6D"/>
+      <stop offset="0" stop-color="#EAD6C8"/><stop offset="1" stop-color="#D4AF99"/>
     </linearGradient>
     <linearGradient id="pot" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#FFF8F1"/><stop offset="1" stop-color="#FBE6D8"/>
@@ -15,7 +15,7 @@
     <path d="M624 300c-36-40 36-70 0-120"/>
   </g>
   <!-- heart on lid -->
-  <path d="M512 392c-18-34-74-34-74 10 0 34 52 58 74 74 22-16 74-40 74-74 0-44-56-44-74-10z" fill="#A0502F"/>
+  <path d="M512 392c-18-34-74-34-74 10 0 34 52 58 74 74 22-16 74-40 74-74 0-44-56-44-74-10z" fill="#8A5B45"/>
   <!-- lid -->
   <rect x="250" y="452" width="524" height="62" rx="31" fill="#2A1A12"/>
   <!-- handles -->
@@ -28,7 +28,7 @@
   <circle cx="594" cy="652" r="26" fill="#2A1A12"/>
   <circle cx="439" cy="643" r="8" fill="#FFFFFF"/>
   <circle cx="603" cy="643" r="8" fill="#FFFFFF"/>
-  <ellipse cx="376" cy="712" rx="34" ry="20" fill="#F2A07E" opacity="0.75"/>
-  <ellipse cx="648" cy="712" rx="34" ry="20" fill="#F2A07E" opacity="0.75"/>
+  <ellipse cx="376" cy="712" rx="34" ry="20" fill="#E3B6A0" opacity="0.8"/>
+  <ellipse cx="648" cy="712" rx="34" ry="20" fill="#E3B6A0" opacity="0.8"/>
   <path d="M478 704q34 34 68 0" fill="none" stroke="#2A1A12" stroke-width="18" stroke-linecap="round"/>
 </svg>
