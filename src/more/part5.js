@@ -1,0 +1,43 @@
+import { M, SP } from './helpers.js';
+
+// Extra anti-inflammatory (and some high protein) options for the foods that had few.
+const AI = (r) => ({ ...r, tags: ['antiinf'] });
+
+export default [
+  AI(M('soda', 16, 3, 'Turmeric ginger lemon fizz', 10, 2,
+    ['1 tbsp|ginger|P', '½ tsp|turmeric|A', '1 pinch|black pepper|A', '1|lemon|P', '1 tbsp|honey|A', '2 cups|sparkling water|A', '1 handful|mint|P'],
+    ['Grate the ginger and stir with turmeric, pepper, lemon juice and honey.', 'Add 2 tbsp warm water and let it sit 5 minutes.', 'Strain over ice.', 'Top with sparkling water and mint.'])),
+  AI(M('soda', 17, 3, 'Tart cherry green tea spritzer', 10, 2,
+    ['½ cup|tart cherry juice|A', '1 cup|cold green tea|A', '1|limes|P', '1 cup|sparkling water|A', '1 sprig|rosemary|P'],
+    ['Brew the green tea and chill.', 'Mix tea, cherry juice and lime.', 'Pour over ice and top with sparkling water.', 'Garnish with rosemary.'])),
+  AI(M('icecream', 16, 3, 'Golden milk nice cream', 5, 2,
+    ['3|frozen bananas|P', '¼ cup|light coconut milk|A', '1 tsp|turmeric|A', '½ tsp|ginger|A', '1 tsp|cinnamon|A', '1 pinch|black pepper|A', '1 tbsp|walnuts|A'],
+    ['Blend bananas, coconut milk and spices until smooth.', 'Taste and add a little honey if you like.', 'Scoop into bowls.', 'Top with chopped walnuts and a dust of cinnamon.'])),
+  AI(M('icecream', 17, 3, 'Blueberry ginger sorbet', 10, 4,
+    ['3 cups|frozen blueberries|P', '1 tbsp|ginger|P', '1|lemon|P', '2 tbsp|honey|A', '2 tbsp|chia seeds|A'],
+    ['Blend blueberries, grated ginger, lemon juice and honey until smooth.', 'Stir in the chia seeds.', 'Freeze 30 minutes for scoopable.', 'Serve with lemon zest.'])),
+  AI(M('donuts', 16, 3, 'Blueberry walnut oat donuts', 25, 8,
+    ['1½ cups|oat flour|A', '2|eggs|D', '⅓ cup|maple syrup|A', '¼ cup|olive oil|A', '½ cup|blueberries|P', '¼ cup|walnuts|A', '2 tsp|cinnamon|A', '1 tsp|ginger|A', '1 tsp|baking powder|A', '1|lemon|P'],
+    ['Whisk eggs, maple, oil, lemon zest and spices.', 'Stir in oat flour and baking powder, then blueberries.', 'Pipe into a donut pan and top with chopped walnuts.', 'Bake at 350°F for 14 minutes.'])),
+  AI(M('donuts', 17, 3, 'Turmeric carrot cake donuts', 25, 8,
+    ['1½ cups|almond flour|A', '1 cup|carrots|P', '2|eggs|D', '¼ cup|maple syrup|A', '2 tbsp|olive oil|A', '1 tsp|turmeric|A', '2 tsp|cinnamon|A', '1 tsp|ginger|A', '¼ cup|walnuts|A', '1 tsp|baking powder|A'],
+    ['Grate the carrots fine.', 'Mix everything into a batter.', 'Bake in a donut pan at 350°F for 15 minutes.', 'Cool and sprinkle with chopped walnuts.'])),
+  AI(M('fries', 16, 3, 'Turmeric sweet potato wedges with tahini', 35, 4,
+    ['2|sweet potatoes|P', '2 tbsp|olive oil|A', '1 tsp|turmeric|A', '1 tsp|cumin|A', '½ tsp|garlic powder|A', '¼ cup|tahini|A', '1|lemon|P', '1 handful|parsley|P', ...SP],
+    ['Cut wedges and toss with oil, turmeric, cumin, garlic powder, salt and pepper.', 'Roast at 425°F for 30 minutes.', 'Whisk tahini, lemon, salt and water until pourable.', 'Drizzle and top with parsley.'])),
+  AI(M('fries', 17, 3, 'Rosemary beet and sweet potato fries', 35, 4,
+    ['2|beets|P', '1|sweet potatoes|P', '2 tbsp|olive oil|A', '1 tbsp|fresh rosemary|P', '2 cloves|garlic|P', '1|lemon|P', ...SP],
+    ['Cut beets and sweet potato into fries.', 'Toss with oil, rosemary, salt and pepper.', 'Roast at 425°F for 30 minutes and toss with minced garlic for the last 3.', 'Finish with lemon zest.'])),
+  AI(M('mac', 16, 3, 'Golden turmeric chickpea mac with broccoli', 25, 4,
+    ['8 oz|chickpea pasta|A', '2 cups|broccoli|P', '¾ cup|cashew cream|A', '3 tbsp|nutritional yeast|A', '1 tsp|turmeric|A', '1 clove|garlic|P', '1 pinch|black pepper|A', '1 tbsp|olive oil|A', '1|lemon|P', ...SP],
+    ['Cook the pasta, adding broccoli for the last 3 minutes.', 'Warm cashew cream with yeast, turmeric, garlic, pepper and salt.', 'Toss with the pasta and broccoli.', 'Finish with lemon and olive oil.'])),
+  AI(M('mac', 17, 3, 'Salmon and kale lentil pasta', 25, 4,
+    ['8 oz|red lentil pasta|A', '12 oz|salmon|M', '3 cups|kale|P', '3 cloves|garlic|P', '2 tbsp|olive oil|A', '1|lemon|P', '½ tsp|red pepper flakes|A', '2 tbsp|nutritional yeast|A', ...SP],
+    ['Season salmon and roast at 425°F for 10 minutes, then flake.', 'Cook the pasta.', 'Sauté garlic and pepper flakes in oil and wilt the kale.', 'Toss with pasta, salmon, lemon and nutritional yeast.'])),
+  AI(M('chips', 16, 3, 'Turmeric roasted chickpeas', 35, 4,
+    ['2 cans|chickpeas|A', '1 tbsp|olive oil|A', '1 tsp|turmeric|A', '1 tsp|cumin|A', '½ tsp|smoked paprika|A', '1 pinch|black pepper|A', '1|lime|P', ...SP],
+    ['Rinse and dry the chickpeas very well.', 'Roast at 425°F for 25 minutes.', 'Toss with oil, spices and salt.', 'Roast 5 more minutes and squeeze lime over.'])),
+  AI(M('chips', 17, 3, 'Seedy almond crackers', 50, 6,
+    ['1 cup|almond flour|A', '¼ cup|chia seeds|A', '¼ cup|pumpkin seeds|A', '2 tbsp|sesame seeds|A', '1|eggs|D', '1 tbsp|olive oil|A', '1 tsp|dried rosemary|A', '½ tsp|garlic powder|A', ...SP],
+    ['Mix everything into a dough.', 'Roll thin between parchment sheets and score into squares.', 'Bake at 325°F for 30 minutes.', 'Cool and snap apart. Great with hummus.'])),
+];

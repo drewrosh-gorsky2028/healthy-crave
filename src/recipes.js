@@ -15,6 +15,7 @@ import more1 from './more/part1.js';
 import more2 from './more/part2.js';
 import more3 from './more/part3.js';
 import more4 from './more/part4.js';
+import more5 from './more/part5.js';
 import comfort1 from './more/comfort1.js';
 import comfort2 from './more/comfort2.js';
 
@@ -191,7 +192,7 @@ export const HEALTHY = [
 ];
 
 // About 12 more healthy recipes per craving (gluten-free friendly, no beef or pork, light on dairy).
-HEALTHY.push(...more1, ...more2, ...more3, ...more4);
+HEALTHY.push(...more1, ...more2, ...more3, ...more4, ...more5);
 
 // Better comfort food: real-deal flavor, homemade, smarter than takeout.
 export const COMFORT_NEW = [

@@ -273,3 +273,8 @@ input[type=range] { accent-color: var(--primary-dark); }
 .ai-fill { display: flex; flex-direction: column; }
 .ai-fill > b, .ai-fill > span { display: block; }
 .ai-fill textarea { width: 100%; }
+.chip-sep { flex: 0 0 1px; background: var(--primary-tint); margin: 4px 2px; }
+.goal-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.gtag { font-size: 10px; font-weight: 700; color: var(--primary-dark); border: 1px solid var(--primary-tint); padding: 1px 7px; border-radius: 99px; }
+.link { color: var(--primary-dark); font-weight: 700; background: none; }
+.chips.wrap { flex-wrap: wrap; overflow: visible; }
