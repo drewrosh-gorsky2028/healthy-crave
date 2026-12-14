@@ -19,11 +19,11 @@ export default async (req) => {
     let caption = '', author = '';
     try {
       if (isTikTok) {
-        const o = await (await fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent(url))).json();
+        const o = await (await fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent(url), { signal: AbortSignal.timeout(3000) })).json();
         caption = o.title || ''; author = o.author_name || '';
       } else {
         // Instagram: read the public page's description, which usually holds the caption.
-        const html = await (await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; recipe-saver)' } })).text();
+        const html = await (await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; recipe-saver)' }, signal: AbortSignal.timeout(3000) })).text();
         const pick = (prop) => (html.match(new RegExp('<meta[^>]+property="' + prop + '"[^>]+content="([^"]*)"')) || [])[1] || '';
         caption = pick('og:description') || pick('og:title');
         caption = caption.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
@@ -35,7 +35,7 @@ export default async (req) => {
       `If the caption lists ingredients or steps, use those. If it doesn't, give the standard version of the dish the video shows. ` +
       `Reply with JSON only, in this shape: {"name":"Dish name","time":25,"servings":4,"craving":"one of: ${CRAVINGS}",` +
       `"ingredients":[{"amount":"1 cup","item":"Greek yogurt","aisle":"D"}],"steps":["..."]}. ` +
-      `aisle is P produce, D dairy and eggs, M meat and fish, or A pantry. Use short plain ingredient names and include the seasonings. 4 to 8 short steps.` }]);
+      `aisle is P produce, D dairy and eggs, M meat and fish, or A pantry. Use short plain ingredient names and include the seasonings. 4 to 8 short steps.` }], 900);
     return reply({ recipe });
   } catch (e) {
     return reply({ error: String(e.message || e) }, 500);

@@ -17,7 +17,7 @@ export default function App() {
   const [toast, setToast] = useState('');
   const push = (v) => setStack((s) => [...s, v]);
   const pop = () => setStack((s) => s.slice(0, -1));
-  const say = (t) => { setToast(t); clearTimeout(say.t); say.t = setTimeout(() => setToast(''), 2200); };
+  const say = (t) => { setToast(t); clearTimeout(say.t); say.t = setTimeout(() => setToast(''), t.length > 40 ? 6000 : 2200); };
 
   const addToList = (items, from) => {
     update((s) => {
