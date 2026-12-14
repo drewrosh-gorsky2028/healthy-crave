@@ -545,10 +545,10 @@ function RecipesTab({ state, update, push, say, toggleSave }) {
     let recipe = { id, platform, name: platform + ' recipe', craving: '', time: 0, servings: 2, level: 0, ingredients: [], steps: [], source: url };
     try {
       const res = await fetch('/.netlify/functions/tiktok', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
-      if (!res.ok) throw new Error('import failed');
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.recipe) throw new Error(data.error || (res.status === 404 ? 'the AI helper isn’t deployed' : 'error ' + res.status));
       recipe = { ...recipe, ...data.recipe, id, platform, source: url, level: 0, ingredients: (data.recipe.ingredients || []).map((i) => ({ ...i, aisle: i.aisle || guessAisle(i.item) })) };
-    } catch (e) { /* AI not connected: save the link and let them fill it in */ }
+    } catch (e) { say('Couldn’t read the recipe: ' + String(e.message).slice(0, 120)); }
     update((s) => ({ tiktoks: [{ id, url, title: recipe.name, icon: '', recipe }, ...s.tiktoks], saved: [...s.saved, id] }));
     setLink(''); setBusy(false);
     push({ type: 'edit', id, tiktok: true });

@@ -7,7 +7,7 @@ export async function askClaude(content, maxTokens = 1500) {
     headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({ model: process.env.CLAUDE_MODEL || 'claude-sonnet-5-5', max_tokens: maxTokens, messages: [{ role: 'user', content }] }),
   });
-  if (!res.ok) throw new Error('Claude error ' + res.status + ': ' + (await res.text()));
+  if (!res.ok) { let m = ''; try { m = (await res.json()).error?.message || ''; } catch (e) { /* not json */ } throw new Error('AI error ' + res.status + (m ? ': ' + m : '')); }
   const data = await res.json();
   const text = data.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
   const json = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);

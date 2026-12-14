@@ -4,6 +4,12 @@ import { askClaude, reply } from '../lib/claude.mjs';
 const CRAVINGS = 'pizza, burgers, chinese, american, mexican, italian, sushi, indian, thai, chicken, fries, mac, icecream, donuts, chips, soda';
 
 export default async (req) => {
+  // Open /.netlify/functions/tiktok in a browser to check the setup.
+  if (req.method === 'GET') {
+    if (!process.env.ANTHROPIC_API_KEY) return reply({ ok: false, problem: 'ANTHROPIC_API_KEY is not set on this deploy. Add it in Netlify, then Trigger deploy.' });
+    try { await askClaude([{ type: 'text', text: 'Reply with JSON only: {"ok":true}' }], 50); return reply({ ok: true, message: 'AI is connected and working.' }); }
+    catch (e) { return reply({ ok: false, problem: String(e.message || e).slice(0, 400) }); }
+  }
   if (req.method !== 'POST') return reply({ error: 'POST only' }, 405);
   try {
     const { url } = await req.json();
