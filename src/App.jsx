@@ -635,6 +635,30 @@ function Editor({ state, update, pop, push, say, id, tiktok }) {
   const [item, setItem] = useState('');
   const [steps, setSteps] = useState(existing ? existing.steps.join('\n') : '');
   const [source, setSource] = useState(existing?.source || '');
+  const [shots, setShots] = useState([]);
+  const [pasted, setPasted] = useState('');
+  const [reading, setReading] = useState(false);
+  const shotRef = useRef();
+  const addShots = async (e) => { const fs = [...e.target.files].slice(0, 4); e.target.value = ''; const out = []; for (const f of fs) out.push(await shrink(f, 1100, 0.75)); setShots((xs) => [...xs, ...out].slice(0, 4)); };
+  const readRecipe = async () => {
+    if (!shots.length && !pasted.trim()) return say('Add a screenshot or paste the caption first');
+    setReading(true);
+    try {
+      const res = await fetch('/.netlify/functions/extract', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ images: shots.map((x) => x.split(',')[1]), text: pasted, url: source }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.recipe) throw new Error(data.error || 'error ' + res.status);
+      const r = data.recipe;
+      if (r.name) setName(r.name);
+      if (r.craving && CRAVINGS.some((c) => c.id === r.craving) && !craving) setCraving(r.craving);
+      if (r.time) setTime(r.time);
+      if (r.servings) setServings(r.servings);
+      if (r.ingredients?.length) setIngs(r.ingredients.map((i) => ({ amount: i.amount || '', item: i.item, aisle: i.aisle || guessAisle(i.item) })));
+      if (r.steps?.length) setSteps(r.steps.join('\n'));
+      setShots([]); setPasted('');
+      say('Recipe filled in! Check it over, then Save');
+    } catch (e) { say('Couldn’t read it: ' + String(e.message).slice(0, 120)); }
+    setReading(false);
+  };
   const addIng = (it, am = '') => { if (!it.trim() || ings.some((i) => sameFood(i.item, it))) return; setIngs((xs) => [...xs, { amount: am.trim(), item: it.trim(), aisle: guessAisle(it) }]); };
   const save = () => {
     if (!name.trim()) return say('Give your recipe a name');
@@ -651,6 +675,17 @@ function Editor({ state, update, pop, push, say, id, tiktok }) {
       <div className="row between"><button className="circle" onClick={pop}><I.Back /></button><button className="btn dark tiny" onClick={save}>Save</button></div>
       <h1 className="h1">{tiktok ? `Save your ${existing?.platform || 'TikTok'} recipe` : existing ? 'Edit recipe' : 'New recipe'}</h1>
       {tiktok && <p className="muted sm">{existing?.ingredients.length ? 'We pulled the recipe from the video. Pick which food it goes under so it shows up on Cravings.' : 'Pick which food it goes under so it shows up on Cravings. Add the ingredients and steps whenever you like.'}</p>}
+      <section className="ai-fill stack8">
+        <b>Fill it in with AI</b>
+        <span className="sm muted">Screenshot the video's caption, the recipe on screen or a comment with the recipe. Or copy the caption text and paste it below.</span>
+        {shots.length > 0 && <div className="shots">{shots.map((x, i) => <span key={i} className="shot"><img src={x} alt="" /><button aria-label="Remove" onClick={() => setShots((xs) => xs.filter((_, j) => j !== i))}><I.X size={12} /></button></span>)}</div>}
+        <div className="row gap8">
+          <button className="btn ghost sm-btn2" onClick={() => shotRef.current.click()}><I.Camera size={16} /> {shots.length ? 'Add more' : 'Add screenshots'}</button>
+        </div>
+        <input ref={shotRef} type="file" accept="image/*" multiple hidden onChange={addShots} />
+        <textarea className="steps-in" rows="2" value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="Or paste the caption / recipe text here" />
+        <button className="btn dark" disabled={reading || (!shots.length && !pasted.trim())} onClick={readRecipe}>{reading ? 'Reading the recipe…' : 'Read recipe'}</button>
+      </section>
       <label className="field"><span>Name</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Grandma's turkey chili" /></label>
       <section className="stack8">
         <span className="field-l">Which food is it?</span>
