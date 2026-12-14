@@ -69,6 +69,7 @@ export default function App() {
 /* ---------------- Cravings (Home) ---------------- */
 function Home({ state, update, push, setTab, toggleSave }) {
   const [sort, setSort] = useState('best');
+  const [allFor, setAllFor] = useState(null);
   const craving = CRAVINGS.find((c) => c.id === state.craving) || CRAVINGS[0];
   const pages = [];
   for (let i = 0; i < CRAVINGS.length; i += 9) pages.push(CRAVINGS.slice(i, i + 9));
@@ -78,6 +79,9 @@ function Home({ state, update, push, setTab, toggleSave }) {
   if (sort === 'cooked') list = list.filter((r) => state.cooked[r.id]);
   if (sort === 'saved') list = list.filter((r) => state.saved.includes(r.id));
   const leftovers = state.meals.filter((m) => m.servings > 0);
+  const total = list.length;
+  const showAll = allFor === craving.id || sort !== 'best';
+  if (!showAll) list = list.slice(0, 5);
 
   return (
     <div className="pad stack16">
@@ -137,6 +141,7 @@ function Home({ state, update, push, setTab, toggleSave }) {
             </button>
           </div>
         ))}
+        {!showAll && total > 5 && <button className="btn ghost" onClick={() => setAllFor(craving.id)}>Show all {total} {craving.label.toLowerCase()} swaps</button>}
       </div>
     </div>
   );

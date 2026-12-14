@@ -11,6 +11,10 @@ const R = (id, craving, level, name, time, servings, ing, steps) => ({
 const H = (c, l, ...rest) => R(`${c}-${l}`, c, l, ...rest);
 const C = (c, l, ...rest) => R(`c-${c}-${l}`, c, l, ...rest);
 const SP = ['to taste|salt|A', 'to taste|black pepper|A'];
+import more1 from './more/part1.js';
+import more2 from './more/part2.js';
+import more3 from './more/part3.js';
+import more4 from './more/part4.js';
 
 export const HEALTHY = [
   H('pizza', 1, 'Greek yogurt-dough flatbread pizza', 20, 2,
@@ -184,6 +188,9 @@ export const HEALTHY = [
     ['Cook the quinoa in salted water and let it cool.', 'Chop the cucumber, tomatoes, onion and parsley.', 'Whisk olive oil, lemon juice, oregano, ½ tsp salt and pepper.', 'Toss everything with the chickpeas, olives and feta.']),
 ];
 
+// About 12 more healthy recipes per craving (gluten-free friendly, no beef or pork, light on dairy).
+HEALTHY.push(...more1, ...more2, ...more3, ...more4);
+
 // Better comfort food: real-deal flavor, homemade, smarter than takeout.
 export const COMFORT_NEW = [
   C('pizza', 1, 'Homemade pepperoni pizza', 30, 4,
@@ -329,5 +336,8 @@ export const GF_SWAPS = [
   [/^crushed pretzels$/i, 'gluten-free pretzels, crushed'],
   [/^hard taco shells$/i, 'corn taco shells'],
   [/^taco seasoning$/i, 'gluten-free taco seasoning'],
-  [/^(green curry paste|chili garlic sauce|tamarind paste)$/i, '$1 (check label for gluten-free)'],
+  [/^(green curry paste|red curry paste|massaman curry paste|chili garlic sauce|tamarind paste|white miso|furikake|jerk seasoning|red enchilada sauce|turkey pepperoni|chocolate protein powder|vanilla protein powder)$/i, '$1 (check label for gluten-free)'],
+  [/^hoisin sauce$/i, 'gluten-free hoisin sauce'],
+  [/^eel sauce$/i, 'gluten-free eel sauce (or tamari + honey)'],
+  [/^granola$/i, 'gluten-free granola'],
 ];
