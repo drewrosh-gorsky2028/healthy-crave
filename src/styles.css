@@ -278,3 +278,10 @@ input[type=range] { accent-color: var(--primary-dark); }
 .gtag { font-size: 10px; font-weight: 700; color: var(--primary-dark); border: 1px solid var(--primary-tint); padding: 1px 7px; border-radius: 99px; }
 .link { color: var(--primary-dark); font-weight: 700; background: none; }
 .chips.wrap { flex-wrap: wrap; overflow: visible; }
+.nutri { margin-top: 6px; }
+.anti-card { background: var(--primary-light); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.anti-card > b { font-size: 14px; }
+.anti-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.anti { display: flex; flex-direction: column; background: var(--page); border-radius: 12px; padding: 6px 10px; }
+.anti b { font-size: 12px; }
+.anti span { font-size: 10px; color: var(--primary-dark); }

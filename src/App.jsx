@@ -1,5 +1,5 @@
 import { parseCaption } from './parse.js';
-import { GOALS, matchesGoals, isHighProtein, isAntiInflammatory, proteinPerServing } from './tags.js';
+import { GOALS, matchesGoals, isHighProtein, isAntiInflammatory, proteinPerServing, caloriesPerServing, antiFoods } from './tags.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CRAVINGS, AISLES, DEMO_SCAN } from './data.js';
 import { substitutes } from './subs.js';
@@ -176,7 +176,7 @@ function FilterChips({ state, update }) {
 function GoalTags({ r, grams }) {
   const p = isHighProtein(r), a = isAntiInflammatory(r);
   if (!p && !a) return null;
-  return <span className="goal-tags">{p && <span className="gtag">High protein{grams ? ` · ~${proteinPerServing(r)}g` : ''}</span>}{a && <span className="gtag">Anti-inflammatory</span>}</span>;
+  return <span className="goal-tags">{p && <span className="gtag">High protein · {proteinPerServing(r)}g · {caloriesPerServing(r)} cal</span>}{a && <span className="gtag">Anti-inflammatory</span>}</span>;
 }
 
 /* ---------------- Recipe detail ---------------- */
@@ -187,6 +187,7 @@ function RecipeDetail({ state, update, pop, push, addToList, toggleSave, id, cou
   useEffect(() => { couple.refresh(); }, []);
   if (!r) return <div className="pad"><button className="circle" onClick={pop}><I.Back /></button><p>Recipe not found.</p></div>;
   const m = matchInfo(state.kitchen, r);
+  const antiSet = new Set(isAntiInflammatory(r) ? antiFoods(r).map((f) => f.item) : []);
   return (
     <div className="scroll">
       <div className="detail-hero">
@@ -201,7 +202,8 @@ function RecipeDetail({ state, update, pop, push, addToList, toggleSave, id, cou
           <div className="row gap6">{r.source && r.tiktok && <span className="tag dark">From {r.platform || 'TikTok'}</span>}{r.gf && <span className="tag">Gluten-free</span>}{state.style === 'comfort' && <span className="tag">Better comfort</span>}</div>
           <h1 className="h1">{r.name}</h1>
           <p className="muted">{r.time} min · Serves {r.servings} · {levelName(state, r.level)}{state.cooked[r.id] ? ` · Cooked ${state.cooked[r.id]}×` : ''}</p>
-          <GoalTags r={r} grams />
+          <GoalTags r={r} />
+          {r.ingredients.length > 0 && <p className="sm muted nutri">About {caloriesPerServing(r)} cal · {proteinPerServing(r)}g protein per serving (estimate)</p>}
           {r.swapNote && <p className="note">{r.swapNote}</p>}
         </div>
         {m.total > 0 && <div className="have-card">
@@ -212,6 +214,12 @@ function RecipeDetail({ state, update, pop, push, addToList, toggleSave, id, cou
           )}
         </div>}
         <section>
+          {isAntiInflammatory(r) && antiFoods(r).length > 0 && (
+            <div className="anti-card">
+              <b>Anti-inflammatory foods in this</b>
+              <div className="anti-list">{antiFoods(r).map((f) => <span key={f.item} className="anti"><b>{cap(f.item)}</b><span>{f.why}</span></span>)}</div>
+            </div>
+          )}
           <div className="row between"><h2 className="h2">Ingredients</h2>{r.edited && <button className="see" onClick={() => { update((s) => { const e = { ...(s.edits || {}) }; delete e[r.id]; return { edits: e }; }); say('Back to the original recipe'); }}>Reset to original</button>}</div>
           {r.ingredients.length === 0 && <p className="empty">No ingredients yet. Tap the pencil at the top to add them.</p>}
           {r.ingredients.length > 0 && <p className="hint">Tap an ingredient to remove it or swap it for something else.</p>}
@@ -224,7 +232,7 @@ function RecipeDetail({ state, update, pop, push, addToList, toggleSave, id, cou
                 <div key={idx + i.item}>
                   <div className="li" onClick={() => setOpen(open === idx ? null : idx)}>
                     <span className={'dot' + (has ? ' has' : '')}>{has && <I.Check size={12} strokeWidth={3} />}</span>
-                    <span className="grow"><b>{cap(i.item)}</b><span className="sm muted">{i.amount}{has ? ' · In your kitchen' : ''}{i.was ? ` · instead of ${i.was}` : ''}</span></span>
+                    <span className="grow"><b>{cap(i.item)}</b><span className="sm muted">{i.amount}{has ? ' · In your kitchen' : ''}{antiSet.has(i.item) ? ' · Anti-inflammatory' : ''}{i.was ? ` · instead of ${i.was}` : ''}</span></span>
                     {!has && <button className="mini-add" onClick={(e) => { e.stopPropagation(); addToList([i], 'For ' + r.name.toLowerCase()); }}>+ List</button>}
                   </div>
                   {open === idx && (
