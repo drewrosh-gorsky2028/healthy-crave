@@ -285,3 +285,6 @@ input[type=range] { accent-color: var(--primary-dark); }
 .anti { display: flex; flex-direction: column; background: var(--page); border-radius: 12px; padding: 6px 10px; }
 .anti b { font-size: 12px; }
 .anti span { font-size: 10px; color: var(--primary-dark); }
+.conn-card { background: var(--field); border-radius: 16px; padding: 14px; margin-top: 8px; }
+.sm-code { font-size: 15px !important; padding: 4px 10px !important; letter-spacing: 2px; }
+.conn-card .btn.ghost { background: #fff; }

@@ -19,7 +19,7 @@ export async function handle(store, body) {
     return { status: 200, body: view(couple) };
   }
 
-  const key = 'couple/' + clean(code, 12).toUpperCase();
+  const key = 'couple/' + String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
   const couple = await store.get(key);
   if (!couple) return fail('That code doesn’t match a space', 404);
   const isMember = couple.members.some((m) => m.id === deviceId);
@@ -27,8 +27,13 @@ export async function handle(store, body) {
   if (action === 'join') {
     const name = clean(body.name, 30); if (!name) return fail('Add your name');
     if (!isMember) {
-      if (couple.members.length >= 2) return fail('This space already has two people', 403);
-      couple.members.push({ id: deviceId, name });
+      // Rejoining on a new phone or after being logged out: same name takes back your old spot, posts included.
+      const old = couple.members.find((m) => m.name.trim().toLowerCase() === name.toLowerCase());
+      if (old) moveMember(couple, old.id, deviceId);
+      else if (couple.members.length >= 2) {
+        const names = couple.members.map((m) => m.name).join(' and ');
+        return fail(`This space already has two people (${names}). If one of them is you, type that exact name. Or ask the other person to tap Disconnect in Us.`, 403);
+      } else couple.members.push({ id: deviceId, name });
       await store.put(key, couple);
     }
     return { status: 200, body: view(couple) };
@@ -81,12 +86,27 @@ export async function handle(store, body) {
     await store.put(key, couple);
     return { status: 200, body: view(couple) };
   }
+  if (action === 'remove') {
+    // Disconnect the other person. Their phone is logged out of the space and the spot opens up again.
+    couple.members = couple.members.filter((m) => m.id === deviceId);
+    await store.put(key, couple);
+    return { status: 200, body: view(couple) };
+  }
   if (action === 'leave') {
     couple.members = couple.members.filter((m) => m.id !== deviceId);
     await store.put(key, couple);
     return { status: 200, body: { left: true } };
   }
   return fail('Unknown action');
+}
+
+function moveMember(c, from, to) {
+  const m = c.members.find((x) => x.id === from); m.id = to;
+  for (const p of c.posts) {
+    if (p.author === from) p.author = to;
+    for (const cm of p.comments || []) if (cm.author === from) cm.author = to;
+    for (const e of Object.keys(p.reactions || {})) p.reactions[e] = p.reactions[e].map((x) => (x === from ? to : x));
+  }
 }
 
 const view = (c) => ({ code: c.code, members: c.members, posts: c.posts });

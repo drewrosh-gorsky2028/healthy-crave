@@ -888,7 +888,7 @@ function Us({ state, update, push, say, couple }) {
     if (!name.trim()) return say('Add your name first');
     setBusy(true);
     try {
-      const data = await coupleApi({ action, deviceId: state.deviceId, name: name.trim(), code: code.trim().toUpperCase() });
+      const data = await coupleApi({ action, deviceId: state.deviceId, name: name.trim(), code: code.toUpperCase().replace(/[^A-Z0-9]/g, '') });
       update(() => ({ couple: { code: data.code }, myName: name.trim(), pendingJoin: null }));
     } catch (e) { say(e.message); }
     setBusy(false);
@@ -920,6 +920,7 @@ function Us({ state, update, push, say, couple }) {
             <button className="link-btn" onClick={() => setMode('')}>Start a new space instead</button>
           </>
         )}
+        {mode === 'join' && <p className="hint"><b>Were you connected before?</b> Type the same name you used last time and you'll get your spot and your posts back.</p>}
         <p className="hint">Only the two of you can see your space. Anyone with your code can join until two people are in, so only send it to your person.</p>
       </div>
     );
@@ -947,8 +948,31 @@ function Us({ state, update, push, say, couple }) {
       {!feed && !couple.error && <p className="empty">Loading your feed…</p>}
       {feed && feed.posts.length === 0 && partner && <p className="empty">Nothing here yet. Cook something and tap "I cooked this!", and it will show up here for {partner.name}.</p>}
       {feed && feed.posts.map((p) => <Post key={p.id} post={p} {...{ state, push, couple, say }} />)}
-      {partner && <button className="link-btn" onClick={invite}>Code: {couple.code}</button>}
+      <ConnectionCard {...{ state, update, say, couple, invite }} />
     </div>
+  );
+}
+
+function ConnectionCard({ state, update, say, couple, invite }) {
+  const { partner } = couple;
+  const [sure, setSure] = useState('');
+  const act = async (what) => {
+    if (sure !== what) { setSure(what); setTimeout(() => setSure(''), 4000); return; }
+    try {
+      if (what === 'remove') { await couple.call('remove'); say(`Disconnected ${partner.name}. Send your code to connect again.`); couple.refresh(); }
+      else { await couple.call('leave').catch(() => {}); update(() => ({ couple: null })); say('You left the space'); }
+    } catch (e) { say(e.message); }
+    setSure('');
+  };
+  return (
+    <section className="conn-card stack10">
+      <b>Connection</b>
+      <div className="row between"><span className="sm">Space code</span><span className="code sm-code">{couple.code}</span></div>
+      {partner && <button className="btn ghost" onClick={invite}>Send invite link</button>}
+      {partner && <button className="btn ghost" onClick={() => act('remove')}>{sure === 'remove' ? `Tap again to disconnect ${partner.name}` : `Disconnect ${partner.name}`}</button>}
+      <button className="link-btn" onClick={() => act('leave')}>{sure === 'leave' ? 'Tap again to leave' : 'Leave this space'}</button>
+      <p className="hint">If someone gets logged out, they can open Us, tap "I have a code" and use the same name as before to get back in.</p>
+    </section>
   );
 }
 
