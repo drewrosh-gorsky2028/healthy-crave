@@ -32,6 +32,25 @@ export default function App() {
   const toggleSave = (id) => update((s) => ({ saved: s.saved.includes(id) ? s.saved.filter((x) => x !== id) : [...s.saved, id] }));
 
   const couple = useCouple(state, update);
+  // Send any cooked meals that were saved while offline or not connected.
+  const syncing = useRef(false);
+  useEffect(() => {
+    if (!couple.feed || syncing.current) return;
+    const pending = (state.log || []).filter((l) => l.share === 'pending');
+    if (!pending.length) return;
+    syncing.current = true;
+    (async () => {
+      const done = [];
+      for (const l of pending.slice().reverse()) {
+        try { await couple.call('post', { post: { type: 'cooked', recipeId: l.recipeId, recipeName: l.name, icon: l.icon, photo: l.photo, stars: l.stars, again: l.again, notes: l.notes } }); done.push(l.id); } catch (e) { break; }
+      }
+      if (done.length) {
+        update((s) => ({ log: (s.log || []).map((l) => (done.includes(l.id) ? { ...l, share: 'sent' } : l)) }));
+        say(couple.partner ? `Shared with ${couple.partner.name} 💕` : 'Shared to your space 💕');
+      }
+      syncing.current = false;
+    })();
+  }, [couple.feed, state.log]);
   const ctx = { state, update, push, pop, setTab, say, addToList, toggleSave, couple };
   const top = stack[stack.length - 1];
   const left = state.grocery.filter((g) => !g.checked).length;
@@ -260,6 +279,7 @@ function RecipeDetail({ state, update, pop, push, addToList, toggleSave, id, cou
           <ol className="steps">{r.steps.map((s, i) => <li key={i}><span>{i + 1}</span><p>{s}</p></li>)}</ol>
         </section>
         <CookLog state={state} id={r.id} />
+        <PartnerCooks {...{ state, push, couple, say }} recipe={r} />
         {r.source && <a className="btn ghost" href={r.source} target="_blank" rel="noreferrer">Watch the original {r.platform === 'Instagram' ? 'Instagram' : r.tiktok ? 'TikTok' : 'video'}</a>}
         <button className="btn primary" onClick={() => push({ type: 'cooked', id: r.id })}>I cooked this!</button>
         {couple.partner && <button className="btn ghost row gap8 just-center" onClick={() => couple.call('post', { post: { type: 'invite', recipeId: r.id, recipeName: r.name, icon: iconOf(r), message: 'Cook this with me?' } }).then(() => say(`Sent to ${couple.partner.name} 💌`)).catch((e) => say(e.message))}><I.Heart size={18} /> Cook this with {couple.partner.name}</button>}
@@ -284,17 +304,15 @@ function Cooked({ state, update, pop, say, id, couple }) {
   const camRef = useRef();
   const onPhoto = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) setPhoto(await shrink(f, 640, 0.7)); };
   const finish = (left) => {
+    const logId = uid();
     update((s) => ({
       kitchen: s.kitchen.filter((k) => !gone[k.id]),
       meals: left > 0 ? [{ id: uid(), name: r.name, icon: iconOf(r), servings: left, eatBy: Date.now() + 3 * 86400000, recipeId: r.id }, ...s.meals] : s.meals,
       cooked: { ...s.cooked, [r.id]: (s.cooked[r.id] || 0) + 1 },
-      log: [{ id: uid(), recipeId: r.id, name: r.name, icon: iconOf(r), photo, stars, again, notes: notes.trim(), date: Date.now() }, ...(s.log || [])],
+      log: [{ id: logId, recipeId: r.id, name: r.name, icon: iconOf(r), photo, stars, again, notes: notes.trim(), date: Date.now(), share: shareIt ? 'pending' : 'no' }, ...(s.log || [])],
     }));
-    if (state.couple && shareIt) {
-      couple.call('post', { post: { type: 'cooked', recipeId: r.id, recipeName: r.name, icon: iconOf(r), photo, stars, again, notes: notes.trim() } })
-        .then(() => say(couple.partner ? `Shared with ${couple.partner.name} 💕` : 'Shared to your space 💕')).catch(() => say('Saved, but sharing failed. Check your connection'));
-    }
     say(left > 0 ? 'Saved! Leftovers are in your fridge' : 'Saved! Kitchen updated');
+    if (shareIt && !state.couple) setTimeout(() => say('You’re not connected to your person right now. This will be shared as soon as you reconnect in Us.'), 1800);
     pop(); pop();
   };
   return (
@@ -344,9 +362,9 @@ function Cooked({ state, update, pop, say, id, couple }) {
           <button onClick={() => setServings((s) => Math.max(1, s - 1))}>−</button><b>{servings}</b><button onClick={() => setServings((s) => s + 1)}>+</button>
         </span>
       </div>
-      {state.couple && (
+      {(state.couple || state.myName) && (
         <button className="option" onClick={() => setShareIt(!shareIt)}>
-          <span className="grow left"><b>Share with {couple.partner ? couple.partner.name : 'your space'}</b><span className="sm muted">Your photo, stars and notes go to your shared feed.</span></span>
+          <span className="grow left"><b>Share with {couple.partner ? couple.partner.name : 'your person'}</b><span className="sm muted">{state.couple ? 'Your photo, stars and notes go to your shared feed.' : 'You’re not connected right now. It will send once you reconnect in Us.'}</span></span>
           <span className={'switch' + (shareIt ? ' on' : '')}><i /></span>
         </button>
       )}
@@ -376,6 +394,17 @@ function CookLog({ state, id }) {
           </span>
         </div>
       ))}
+    </section>
+  );
+}
+
+function PartnerCooks({ recipe, state, push, couple, say }) {
+  const posts = (couple.feed?.posts || []).filter((p) => p.author !== state.deviceId && (p.recipeId === recipe.id || p.recipeName === recipe.name));
+  if (!posts.length) return null;
+  return (
+    <section className="stack8">
+      <h2 className="h2">{couple.partner ? `${couple.partner.name}’s posts` : 'Their posts'}</h2>
+      {posts.map((p) => <Post key={p.id} post={p} {...{ state, push, couple, say }} />)}
     </section>
   );
 }
@@ -948,8 +977,37 @@ function Us({ state, update, push, say, couple }) {
       {!feed && !couple.error && <p className="empty">Loading your feed…</p>}
       {feed && feed.posts.length === 0 && partner && <p className="empty">Nothing here yet. Cook something and tap "I cooked this!", and it will show up here for {partner.name}.</p>}
       {feed && feed.posts.map((p) => <Post key={p.id} post={p} {...{ state, push, couple, say }} />)}
+      <MissingCooks {...{ state, update, say, couple }} />
       <ConnectionCard {...{ state, update, say, couple, invite }} />
     </div>
+  );
+}
+
+// Cooks saved on this phone that never made it to the shared feed (for example, saved while logged out).
+function MissingCooks({ state, update, say, couple }) {
+  const [busy, setBusy] = useState(false);
+  if (!couple.feed) return null;
+  const mine = couple.feed.posts.filter((p) => p.author === state.deviceId && p.type === 'cooked');
+  const missing = (state.log || []).filter((l) => l.share !== 'no' && l.share !== 'pending' && !mine.some((p) => p.recipeName === l.name && Math.abs(p.date - l.date) < 15 * 60000)).slice(0, 10);
+  if (!missing.length) return null;
+  const send = async () => {
+    setBusy(true);
+    const done = [];
+    for (const l of missing.slice().reverse()) {
+      try { await couple.call('post', { post: { type: 'cooked', recipeId: l.recipeId, recipeName: l.name, icon: l.icon, photo: l.photo, stars: l.stars, again: l.again, notes: l.notes } }); done.push(l.id); } catch (e) { say(e.message); break; }
+    }
+    update((s) => ({ log: (s.log || []).map((l) => (done.includes(l.id) ? { ...l, share: 'sent' } : l)) }));
+    if (done.length) say(`Shared ${done.length} meal${done.length === 1 ? '' : 's'} 💕`);
+    setBusy(false);
+  };
+  const skip = () => update((s) => ({ log: (s.log || []).map((l) => (missing.some((m) => m.id === l.id) ? { ...l, share: 'no' } : l)) }));
+  return (
+    <section className="conn-card stack10">
+      <b>{missing.length} meal{missing.length === 1 ? '' : 's'} you cooked aren’t in your shared feed</b>
+      <p className="sm muted">{missing.map((l) => l.name).join(', ')}</p>
+      <button className="btn dark" disabled={busy} onClick={send}>{busy ? 'Sharing…' : `Share ${missing.length === 1 ? 'it' : 'them'} now`}</button>
+      <button className="link-btn" onClick={skip}>Keep them private</button>
+    </section>
   );
 }
 
